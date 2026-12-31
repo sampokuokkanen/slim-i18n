@@ -229,4 +229,29 @@ class I18nBackendSimpleTest < I18n::TestCase
   test "returns localized string given missing pluralization data" do
     assert_equal 'baz', I18n.t('foo.bar', count: 1)
   end
+
+  test "simple load: other threads see the files' translations when all are loaded, their own at once" do
+    backend = Class.new(I18n::Backend::Simple) do
+      attr_accessor :seen
+
+      def store_translations(locale, data, options = {})
+        super.tap { |stored| (self.seen ||= []) << [stored.key?(:foo), translations.key?(locale), Thread.new { translations.keys }.value] }
+      end
+    end.new
+    backend.load_translations(locales_dir + '/en.yml', locales_dir + '/fr.yml')
+    assert_equal [[true, true, []], [false, true, []]], backend.seen
+    assert_equal %i[en fr], backend.translations.keys.sort
+  end
+
+  test "simple load: a file that can't be loaded leaves those before it, and what's stored meanwhile stays" do
+    assert_raises(I18n::InvalidLocaleData, I18n::UnknownFileType) do
+      I18n.backend.load_translations(locales_dir + '/en.yml', locales_dir + '/de.po') do
+        Thread.new { store_translations(:en, meanwhile: "yes", foo: { baz: "other" }) }.join
+      end
+    end
+    assert_equal "yes", I18n.backend.translations[:en][:meanwhile]
+    assert_equal({ bar: "baz", baz: "other" }, I18n.backend.translations[:en][:foo])
+    store_translations(:en, later: "stored")
+    assert_equal "stored", Thread.new { I18n.backend.translations[:en][:later] }.value
+  end
 end

@@ -44,11 +44,26 @@ module I18n
           end
           locale = locale.to_sym
           data = Utils.deep_symbolize_keys(data) unless options.fetch(:skip_symbolize_keys, false)
-          Held.change(held) do |contents|
-            translations = contents.translations
-            merged = Utils.deep_merge(translations[locale], data).freeze
-            contents.with(translations: translations.merge(locale => merged).freeze).outdated
-          end.translations[locale]
+          if (gathered = loading)
+            self.loading = merged(gathered, locale => data)
+          else
+            hold(locale => data)
+          end
+          translations[locale]
+        end
+
+        # The files' translations are gathered, and held once: other threads see all of them or none
+        def load_translations(*)
+          return super if loading
+
+          begin
+            self.loading = EMPTY.translations
+            super
+          ensure
+            gathered = loading
+            self.loading = nil
+            hold(gathered) unless gathered.empty?
+          end
         end
 
         # Get available locales from the translations hash
@@ -76,7 +91,8 @@ module I18n
           # call `init_translations`
           init_translations if do_init && !initialized?
 
-          contents.translations
+          gathered = loading
+          gathered ? merged(contents.translations, gathered) : contents.translations
         end
 
         # Another value whenever a translation or a setting has changed, nil before the translations
@@ -96,6 +112,23 @@ module I18n
         def contents = Held[held]
 
         def eager_loaded? = contents.eager_loaded
+
+        # What this fiber has gathered of the files it's loading, nil when it isn't
+        def loading = Thread.current[:i18n_loading]&.[](held)
+
+        def loading=(gathered)
+          Thread.current[:i18n_loading] = (Thread.current[:i18n_loading] || EMPTY_HASH).merge(held => gathered).compact
+        end
+
+        def hold(stored)
+          Held.change(held) { |contents| contents.with(translations: merged(contents.translations, stored)).outdated }
+        end
+
+        def merged(translations, stored)
+          stored.reduce(translations) do |all, (locale, data)|
+            all.merge(locale => Utils.deep_merge(all[locale], data).freeze).freeze
+          end
+        end
 
         def init_translations
           load_translations
