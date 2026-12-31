@@ -199,7 +199,7 @@ module I18n
       def plural(backend, locale, plural, count)
         entry = plural.entry
         name = if own_plural
-          count == 0 && entry.key?(:zero) ? :zero : (count == 1 ? :one : :other)
+          count == 0 && entry.key?(:zero) ? :zero : (count == 1 && entry.key?(:one) ? :one : :other)
         else
           entry.key(backend.send(:pluralize, locale, entry, count))
         end
