@@ -21,6 +21,8 @@ A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with th
   methods of its own) goes the way it does in i18n. The tests compare the two over thousands of combinations.
 - **The locale is a Symbol in the fiber's storage**, and the configuration around it is shared. A thread or fiber starts
   with the locale of the one that made it, and can't change another's.
+- **`I18n.locale_changed`** is called each time a fiber's locale or configuration has been set. It does nothing: a framework that keeps
+  something by the locale can define it.
 - **Stored translations are frozen tables.** Change them with `store_translations`, not in place. A backend has only a number;
   what it holds is in one table that every change replaces, so readers need no lock.
 - **`with_locale` leaves nothing behind:** i18n leaves the locale from before it set, and doesn't see a new `default_locale` after.

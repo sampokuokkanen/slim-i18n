@@ -207,6 +207,7 @@ module I18n
       # (nil: as if none had been set)
       def fiber_locale=(locale) # :nodoc:
         Fiber[:i18n_locale] = locale
+        I18n.locale_changed
       end
 
       # A copy is a configuration of its own

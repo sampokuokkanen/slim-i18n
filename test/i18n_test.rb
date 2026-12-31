@@ -583,6 +583,21 @@ class I18nTest < I18n::TestCase
     end
   end
 
+  test "locale_changed is called each time a locale or a configuration has been set" do
+    I18n.config = nil
+    heard = []
+    I18n.define_singleton_method(:locale_changed) { heard << locale }
+    I18n.locale = :de
+    I18n.config.locale = :nl
+    I18n.with_locale(:de) { }
+    I18n.config = I18n::Config.new.tap { |config| config.locale = :de }
+    I18n.locale = :nl
+    I18n.with_locale(:de) { }
+    assert_equal %i[de nl de nl de nl de nl], heard
+  ensure
+    I18n.singleton_class.remove_method(:locale_changed)
+  end
+
   test "I18n.locale is preserved in Fiber context" do
     I18n.available_locales = [:en, :ja]
     I18n.default_locale = :ja

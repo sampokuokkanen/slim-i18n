@@ -55,6 +55,12 @@ module I18n
     # Sets I18n configuration object.
     def config=(value)
       Fiber[:i18n_config] = value
+      locale_changed
+    end
+
+    # Called each time this fiber's locale or configuration has been set. It does nothing: it's for
+    # a framework that keeps something by the locale to define (def I18n.locale_changed).
+    def locale_changed
     end
 
     def locale
@@ -373,7 +379,7 @@ module I18n
             Fiber[:i18n_config] = nil
             Config::SHARED.fiber_locale = current_locale
           elsif current_config.frozen? || current_config.instance_of?(Config)
-            Fiber[:i18n_config] = current_config
+            self.config = current_config
           else
             self.locale = current_locale
           end

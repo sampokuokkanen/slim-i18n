@@ -2,14 +2,12 @@
 
 module I18n
   module Backend
-    # (slim_i18n/: files that i18n has too, and that RuBEAM changes when it finds them under
-    # i18n's paths. These run as they are.)
-    autoload :Base,           'slim_i18n/backend/base'
+    autoload :Base,           'i18n/backend/base'
     autoload :Chain,          'i18n/backend/chain'
     autoload :Fallbacks,      'i18n/backend/fallbacks'
     autoload :Pluralization,  'i18n/backend/pluralization'
     autoload :Quick,          'i18n/backend/quick'
-    autoload :Simple,         'slim_i18n/backend/simple'
+    autoload :Simple,         'i18n/backend/simple'
     autoload :Transliterator, 'i18n/backend/transliterator'
 
     NOT_INCLUDED = %i[Cache CacheFile Cascade Flatten Gettext InterpolationCompiler KeyValue LazyLoadable Memoize Metadata].freeze

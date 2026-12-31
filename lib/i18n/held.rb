@@ -3,7 +3,7 @@
 module I18n
   # What backends and fallbacks hold. The object has a number, and its contents are here, in a frozen
   # Hash that every change replaces. So a reader needs no lock and never sees half a change, and there
-  # is one of them for all threads, also where objects are values that each thread has a copy of (RuBEAM).
+  # is one of them for all threads.
   module Held
     # keys can come from what users type: past this many in a table, a new value isn't kept
     LIMIT = 1_000
