@@ -22,6 +22,8 @@ A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with th
 - **The locale is a Symbol in the fiber's storage**, and the configuration around it is shared. A thread or fiber starts
   with the locale of the one that made it, and can't change another's.
 - **Stored translations are frozen tables.** Change them with `store_translations`, not in place.
+- **Fixes that are open pull requests of i18n**, taken in their authors' names (see the log): numbers 754, 755, 768, 769, 770, 771,
+  773, 774 and 775. What 753 and 767 fix can't happen here.
 - **Not included:** the `Cache`, `CacheFile`, `Cascade`, `Flatten`, `Gettext`, `InterpolationCompiler`, `KeyValue`, `LazyLoadable`,
   `Memoize` and `Metadata` backends. Naming one raises an error that says so. Backends of your own work, and those of gems.
 - **No dependencies**, and Ruby 3.2 or later (JRuby 10).
