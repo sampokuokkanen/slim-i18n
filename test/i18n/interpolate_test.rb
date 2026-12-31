@@ -129,3 +129,14 @@ class I18nCustomInterpolationPatternTest < I18n::TestCase
     assert_equal "Masao", I18n.interpolate("$(name)", :name => "Masao")
   end
 end
+
+class I18nMissingInterpolationHandlerTest < I18n::TestCase
+  test "the handler for a missing value can be set on I18n" do
+    was = I18n.missing_interpolation_argument_handler
+    I18n.missing_interpolation_argument_handler = ->(key, _values, _string) { "<#{key}>" }
+    I18n.backend.store_translations(:en, a: "%{x} %{y}")
+    assert_equal "1 <y>", I18n.t(:a, x: 1)
+  ensure
+    I18n.missing_interpolation_argument_handler = was
+  end
+end
