@@ -2,7 +2,7 @@
 
 A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with the same API for what applications use.
 
-**Early days.** It passes i18n's own tests for what it includes, but no application uses it yet, and there's no release.
+**Early days.** It passes i18n's own tests for what it includes, and Rails' tests about texts, but no application uses it yet.
 
 ## What's different from i18n
 
@@ -37,7 +37,7 @@ A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with th
 Rails depends on a gem called `i18n`. Bundler 4.1 can put another in its place, for each gem that asks for it:
 
 ```ruby
-gem "slim-i18n", github: "sampokuokkanen/slim-i18n"
+gem "slim-i18n"
 override "i18n", with: "slim-i18n", in: "activesupport"
 ```
 
