@@ -7,15 +7,15 @@ A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with th
 ## What's different from i18n
 
 - **Speed:** the texts of a locale are split at their placeholders when it's first used, and kept under their whole keys. On CRuby 4.1-dev with YJIT, against i18n 1.15.2
-  (`bench/calls.rb`, with fallbacks, on a busy laptop):
+  (`bench/calls.rb`, with fallbacks, M1 Pro, load average 4):
 
   | | i18n | slim-i18n |
   |---|---:|---:|
-  | `t("shop.title")` | 1,610 ns, 12 objects | 335 ns, 3 objects |
-  | with `%{name}` | 3,185 ns, 21 objects | 518 ns, 4 objects |
-  | with `count:` | 3,296 ns, 21 objects | 521 ns, 4 objects |
-  | with `default: [:other, "Name"]` | 4,394 ns, 36 objects | 1,058 ns, 7 objects |
-  | `l(time)` with names of days and months | 7,710 ns, 46 objects | 3,508 ns, 27 objects |
+  | `t("shop.title")` | 1,579 ns, 12 objects | 329 ns, 3 objects |
+  | with `%{name}` | 3,118 ns, 21 objects | 492 ns, 4 objects |
+  | with `count:` | 3,240 ns, 21 objects | 484 ns, 4 objects |
+  | with `default: [:other, "Name"]` | 4,336 ns, 36 objects | 1,010 ns, 7 objects |
+  | `l(time)` with names of days and months | 7,555 ns, 46 objects | 3,413 ns, 27 objects |
 
 - **The same answers.** The fast way answers only what it's sure of; everything else (procs, links, errors, a backend with
   methods of its own) goes the way it does in i18n. The tests compare the two over thousands of combinations.
@@ -42,7 +42,7 @@ override "i18n", with: "slim-i18n", in: "activesupport"
 ```
 
 Tested on CRuby and JRuby. The same code runs on [RuBEAM](https://github.com/sampokuokkanen/RuBEAM), where objects are values
-and each thread has its own memory: `t("shop.title")` takes 0.8 µs there, 5.3 with i18n (with fixes to RuBEAM that aren't in its
+and each thread has its own memory: `t("shop.title")` takes 0.8 µs there, 5.5 with i18n (with fixes to RuBEAM that aren't in its
 `main` yet).
 
 ## Tests
