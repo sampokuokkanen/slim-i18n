@@ -37,6 +37,7 @@ module I18n
   # before any I18n.translate (etc) calls are made.
   def self.reserve_key(key)
     RESERVED_KEYS << key.to_sym
+    Backend::Quick.outdated!
     @reserved_keys_pattern = nil
   end
 
@@ -45,48 +46,36 @@ module I18n
   end
 
   module Base
-    # Gets I18n configuration object.
+    # The configuration of the current fiber: the shared one, unless another was set. A fiber or
+    # a thread starts with that of the fiber that made it.
     def config
-      if Fiber.respond_to?(:[])
-        current = Fiber[:i18n_config] || self.config = I18n::Config.new
-        if current.respond_to?(:owned_by?) && !current.owned_by?(Fiber.current)
-          current = current.dup
-          Fiber[:i18n_config] = current
-        end
-
-        current
-      else
-        Thread.current.thread_variable_get(:i18n_config) ||
-          Thread.current.thread_variable_set(:i18n_config, I18n::Config.new)
-      end
-    end
-
-    # Gets a mutable I18n configuration object.
-    def writable_config
-      current = config
-      return current unless current.frozen?
-
-      current = current.dup
-      if Fiber.respond_to?(:[])
-        Fiber[:i18n_config] = current
-      else
-        Thread.current.thread_variable_set(:i18n_config, current)
-      end
-      current
+      Fiber[:i18n_config] || Config::SHARED
     end
 
     # Sets I18n configuration object.
     def config=(value)
-      if Fiber.respond_to?(:[])
-        Fiber[:i18n_config] = value
-        value.owner = Fiber.current if value.respond_to?(:owner=) && !value.frozen?
+      Fiber[:i18n_config] = value
+    end
+
+    def locale
+      config.locale
+    end
+
+    # Holds for this fiber, and for the fibers and threads it starts from now on.
+    def locale=(value)
+      current = config
+      # (one that was made and set by hand can be another fiber's too: this one gets a copy)
+      if current.frozen? || current.instance_of?(Config)
+        current = current.dup
+        current.locale = value
+        self.config = current
       else
-        Thread.current.thread_variable_set(:i18n_config, value)
+        current.locale = value
       end
     end
 
     # Write methods which delegates to the configuration object
-    %w(locale backend default_locale available_locales default_separator
+    %w(backend default_locale available_locales default_separator
       exception_handler load_path enforce_available_locales).each do |method|
       module_eval <<-DELEGATORS, __FILE__, __LINE__ + 1
         def #{method}
@@ -94,7 +83,7 @@ module I18n
         end
 
         def #{method}=(value)
-          writable_config.#{method} = (value)
+          config.#{method} = (value)
         end
       DELEGATORS
     end
@@ -369,12 +358,21 @@ module I18n
       if tmp_locale == nil
         yield
       else
-        current_locale = self.locale
+        # (what was set, which can be nothing at all: the default can change meanwhile)
+        current_config = Fiber[:i18n_config]
+        current_locale = current_config ? current_config.locale : Fiber[:i18n_locale]
         self.locale = tmp_locale
         begin
           yield
         ensure
-          self.locale = current_locale
+          if current_config.nil?
+            Fiber[:i18n_config] = nil
+            Fiber[:i18n_locale] = current_locale
+          elsif current_config.frozen? || current_config.instance_of?(Config)
+            Fiber[:i18n_config] = current_config
+          else
+            self.locale = current_locale
+          end
         end
       end
     end

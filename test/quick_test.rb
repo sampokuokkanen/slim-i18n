@@ -1,0 +1,108 @@
+require 'test_helper'
+
+# The kept texts (Backend::Quick) against the general code, which i18n's own tests check
+class I18nQuickTest < I18n::TestCase
+  class Plain < I18n::Backend::Simple; end
+  class WithFallbacks < I18n::Backend::Simple; include I18n::Backend::Fallbacks; end
+  class WithRules < I18n::Backend::Simple; include I18n::Backend::Pluralization; end
+  class WithBoth < I18n::Backend::Simple
+    include I18n::Backend::Pluralization
+    include I18n::Backend::Fallbacks
+  end
+
+  TEXTS = {
+    en: {
+      plain: "Plain", empty: "", named: "Hi %{name}, %{name}!", two: "%{a}%{b}", percent: "100%% of %{name}", only_percent: "100%%",
+      printf: "%<count>.2f", pipe: "%{a|b}", reserved: "%{scope} and %{name}", number: 5, yes: true, no: false, list: ["%{name}", "b"],
+      link: :"deep.er", linked: :deep, broken: :"not.there", called: ->(key, **values) { "#{key} #{values.keys}" },
+      things: { zero: "none", one: "one thing", other: "%{count} things" }, no_one: { other: "%{count}" }, only_one: { one: "1" },
+      nil_zero: { zero: nil, one: "a", other: "b" }, called_form: { one: ->(*, **) { "x" }, other: :plain },
+      attributed: { attributes: { a: "b" }, one: "o", other: "p" },
+      deep: { er: "Deeper", named: "%{name} below", "1": "one", 2 => "two" }, "dotted.key": "never found",
+      i18n: { plural: { rule: ->(n) { n == 1 ? :one : (n == 2 ? :two : :other) } } }
+    },
+    de: { plain: "Einfach", things: { one: "ein Ding", other: "%{count} Dinge" }, named: "Hallo %{name}", i18n: { plural: { rule: ->(n) { n == 1 ? :one : :other } } } },
+    "de-AT": { plain: "Eh einfach" }
+  }.freeze
+
+  KEYS = [:plain, "plain", :empty, :named, :two, :percent, :only_percent, :printf, :pipe, :reserved, :number, :yes, :no, :list, :link, :linked,
+          "linked.er", :broken, :called, :things, "things.one", :no_one, :only_one, :nil_zero, :called_form, :attributed, "deep.er", :"deep.er", :"deep..er", "deep.named",
+          "deep.1", "deep.2", :"dotted.key", :missing, "deep.missing", "plain.below", "", nil, 1].freeze
+
+  OPTIONS = [{}, { name: "Ann" }, { name: nil }, { name: :sym, other: 1 }, { name: ->(_) { "called" } }, { a: 1, b: "%{a}" }, { "a|b": 1 }, { count: 0 }, { count: 1 },
+             { count: 2, name: "x" }, { count: 1.0 }, { count: nil }, { count: "1" }, { default: "D %{name}", name: "x" }, { default: :plain }, { default: [:missing, :plain] },
+             { default: nil }, { default: "" }, { scope: :deep }, { scope: [:deep] }, { scope: "deep", name: "x" }, { scope: nil }, { scope: [] },
+             { separator: "|" }, { resolve: false }, { skip_interpolation: true, name: "x" }, { deep_interpolation: true, name: "x" },
+             { fallback: false }, { fallback: true, name: "x" }, { format: :a }, { object: 1 }].freeze
+
+  [Plain, WithFallbacks, WithRules, WithBoth].each do |backend|
+    test "#{backend}: the same answers as the general code" do
+      quick, general = backend.new, backend.new
+      # (a method of its own sends it to the general code)
+      def general.lookup(...) = super
+      [quick, general].each { |b| TEXTS.each { |locale, texts| b.store_translations(locale, texts) } }
+      kept = 0
+
+      %i[en de de-AT fr].push("de").each do |locale|
+        KEYS.product(OPTIONS) do |key, options|
+          expected = answer(general, locale, key, options)
+          2.times { assert_equal expected, answer(quick, locale, key, options), [locale, key, options].inspect }
+          kept += 1 if quick_answer(quick, locale, key, options)
+          assert_nil quick_answer(general, locale, key, options)
+        end
+      end
+      # (or this would test nothing)
+      assert_operator kept, :>, 400
+    end
+  end
+
+  test "a text can be changed by who gets it" do
+    I18n.backend.store_translations(:en, a: "a", b: "%{x}b")
+    2.times do
+      I18n.t(:a) << "!"
+      I18n.t(:b, x: 1) << "!"
+    end
+    assert_equal "a", I18n.t(:a)
+    assert_equal "1b", I18n.t(:b, x: 1)
+  end
+
+  test "a store, a reload, a separator and new methods are noticed" do
+    I18n.backend.store_translations(:en, a: "1", deep: { b: "2" })
+    assert_equal ["1", "2"], [I18n.t(:a), I18n.t("deep.b")]
+    I18n.backend.store_translations(:en, a: "3")
+    assert_equal "3", I18n.t(:a)
+    I18n.default_separator = "|"
+    assert_equal "2", I18n.t("deep|b")
+    I18n.default_separator = "."
+    I18n.backend.define_singleton_method(:lookup) { |*| "mine" }
+    assert_equal "mine", I18n.t(:a)
+    I18n.backend = Plain.new
+    I18n.backend.store_translations(:en, a: "1")
+    assert_equal "1", I18n.t(:a)
+    I18n.backend.extend(Module.new { def lookup(*) = "extended" })
+    assert_equal "extended", I18n.t(:a)
+  end
+
+  test "threads that store and read at once" do
+    I18n.backend.store_translations(:en, fixed: "fixed", n: "0")
+    readers = 4.times.map { Thread.new { 2_000.times.map { I18n.t(:fixed) + I18n.t(:n).to_i.to_s[0, 0] }.uniq } }
+    50.times { |i| I18n.backend.store_translations(:en, n: i.to_s, "k#{i}": i.to_s) }
+    assert_equal [["fixed"]] * 4, readers.map(&:value)
+    assert_equal (0...50).map(&:to_s), (0...50).map { |i| I18n.t(:"k#{i}") }
+  end
+
+  private
+
+  def quick_answer(backend, locale, key, options)
+    backend.send(:new_quick).translate(locale, key, options)
+  rescue I18n::InvalidPluralizationData
+    nil # (raised by the same method as in the general code)
+  end
+
+  def answer(backend, locale, key, options)
+    I18n.backend = backend
+    [catch(:exception) { backend.translate(locale, key, options.dup) }].map { |v| I18n::MissingTranslation === v ? [v.class, v.locale, v.key] : v }
+  rescue StandardError => e
+    [e.class, e.message]
+  end
+end

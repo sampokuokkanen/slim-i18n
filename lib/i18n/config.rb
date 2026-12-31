@@ -10,23 +10,6 @@ module I18n
       defined?(@locale) && @locale != nil ? @locale : default_locale
     end
 
-    def initialize
-      @owner = Fiber.current
-    end
-
-    def owned_by?(fiber)
-      @owner == fiber
-    end
-
-    def owner=(fiber)
-      @owner = fiber
-    end
-
-    def initialize_copy(other)
-      @owner = Fiber.current
-    end
-
-    # Returns a copied configuration with the provided attributes set.
     def with(**attrs)
       dup.tap do |copy|
         attrs.each do |name, value|
@@ -38,7 +21,6 @@ module I18n
     # Sets this configuration as the current one for the active execution context.
     # The stored configuration is frozen to avoid sharing mutable state between fibers.
     def set!
-      self.owner = Fiber.current unless frozen?
       freeze
       I18n.config = self
       self
@@ -112,6 +94,7 @@ module I18n
 
     # Sets the current default scope separator.
     def default_separator=(separator)
+      Backend::Quick.outdated!
       @@default_separator = separator
     end
 
@@ -182,6 +165,12 @@ module I18n
 
     # Returns the current interpolation patterns. Defaults to
     # I18n::DEFAULT_INTERPOLATION_PATTERNS.
+    # Whether the placeholders are the usual ones. (Whoever has the Array can change it.)
+    def usual_interpolation_patterns? # :nodoc:
+      @@interpolation_patterns ||= nil
+      @@interpolation_patterns.nil? || @@interpolation_patterns == I18n::DEFAULT_INTERPOLATION_PATTERNS
+    end
+
     def interpolation_patterns
       @@interpolation_patterns ||= I18n::DEFAULT_INTERPOLATION_PATTERNS.dup
     end
@@ -195,5 +184,27 @@ module I18n
     def interpolation_patterns=(interpolation_patterns)
       @@interpolation_patterns = interpolation_patterns
     end
+
+    # The configuration of every fiber that hasn't set another. It holds nothing itself: the locale
+    # is a Symbol in the fiber's storage, so nobody can change another's.
+    class Shared < Config
+      def locale
+        # (false is a locale too: translations are off)
+        locale = Fiber[:i18n_locale]
+        locale.nil? ? default_locale : locale
+      end
+
+      def locale=(locale)
+        I18n.enforce_available_locales!(locale)
+        Fiber[:i18n_locale] = locale && locale.to_sym
+      end
+
+      # A copy is a configuration of its own
+      def dup
+        Config.new.tap { |copy| copy.locale = Fiber[:i18n_locale] }
+      end
+    end
+
+    SHARED = Shared.new
   end
 end

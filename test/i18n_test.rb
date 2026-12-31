@@ -59,11 +59,7 @@ class I18nTest < I18n::TestCase
   test "sets the current locale to Thread.current or Fiber local" do
     assert_nothing_raised { I18n.locale = 'de' }
     assert_equal :de, I18n.locale
-    if Fiber.respond_to?(:[])
-      assert_equal :de, Fiber[:i18n_config].locale
-    else
-      assert_equal :de, Thread.current.thread_variable_get(:i18n_config).locale
-    end
+    assert_equal :de, I18n.config.locale
     I18n.locale = :en
   end
 
@@ -632,14 +628,11 @@ class I18nTest < I18n::TestCase
     I18n.locale = :en
 
     parent_locale = I18n.locale
-    parent_config_id = I18n.config.object_id
 
     child_saw_locale = nil
-    child_config_id = nil
 
     Fiber.new do
       child_saw_locale = I18n.locale
-      child_config_id = I18n.config.object_id
 
       I18n.locale = :ja
       assert_equal :ja, I18n.locale
@@ -647,6 +640,5 @@ class I18nTest < I18n::TestCase
 
     assert_equal parent_locale, I18n.locale
     assert_equal :en, child_saw_locale
-    refute_equal parent_config_id, child_config_id
   end
 end

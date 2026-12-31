@@ -46,7 +46,7 @@ module I18n
           MUTEX.synchronize do
             stored = translations
             merged = Utils.deep_merge(stored[locale], data)
-            @translations = stored.merge(locale => merged)
+            @translations = stored.merge(locale => merged.freeze).freeze
             merged
           end
         end
@@ -77,7 +77,7 @@ module I18n
           # call `init_translations`
           init_translations if do_init && !initialized?
 
-          @translations ||= Hash.new(EMPTY_HASH)
+          @translations ||= Hash.new(EMPTY_HASH).freeze
         end
 
       protected
@@ -110,6 +110,39 @@ module I18n
       end
 
       include Implementation
+
+      # Texts that need no more than their placeholders filled in come from Quick; everything else,
+      # and every error, from the methods above.
+      def translate(locale, key, options = EMPTY_HASH)
+        quick = @quick
+        quick = new_quick unless quick&.current?(@translations)
+        quick.translate(locale, key, options) || super
+      end
+
+      class << self
+        # (what's included can change how a translation is found)
+        def include(*) = super.tap { Quick.outdated! }
+        def prepend(*) = super.tap { Quick.outdated! }
+
+        private def method_added(*)
+          super
+          Quick.outdated!
+        end
+      end
+
+      def extend(*) = super.tap { @quick = nil }
+
+      private
+
+      def singleton_method_added(*)
+        super
+        @quick = nil
+      end
+
+      def new_quick
+        init_translations unless initialized?
+        @quick = Quick.for(self, translations)
+      end
     end
   end
 end

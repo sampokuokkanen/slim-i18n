@@ -6,6 +6,7 @@ module I18n
     autoload :Chain,          'i18n/backend/chain'
     autoload :Fallbacks,      'i18n/backend/fallbacks'
     autoload :Pluralization,  'i18n/backend/pluralization'
+    autoload :Quick,          'i18n/backend/quick'
     autoload :Simple,         'i18n/backend/simple'
     autoload :Transliterator, 'i18n/backend/transliterator'
 

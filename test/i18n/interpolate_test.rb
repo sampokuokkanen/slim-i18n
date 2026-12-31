@@ -99,7 +99,7 @@ end
 class I18nCustomInterpolationPatternTest < I18n::TestCase
   def setup
     super
-    @old_interpolation_patterns = I18n.config.interpolation_patterns
+    @old_interpolation_patterns = I18n.config.interpolation_patterns.dup
     I18n.config.interpolation_patterns << /\{\{(\w+)\}\}/
   end
 
