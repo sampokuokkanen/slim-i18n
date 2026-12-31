@@ -119,6 +119,13 @@ module I18n
         quick.translate(locale, key, options) || super
       end
 
+      # The same for I18n.translate, unless another translate comes before the one above
+      def quick_translate(locale, key, options) # :nodoc:
+        quick = @quick
+        quick = new_quick unless quick&.current?(@translations)
+        quick.translate(locale, key, options) if quick.first
+      end
+
       class << self
         # (what's included can change how a translation is found)
         def include(*) = super.tap { Quick.outdated! }

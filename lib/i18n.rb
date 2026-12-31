@@ -220,9 +220,12 @@ module I18n
     #  I18n.t(:salutation, any_hash)
     #
     def translate(key = nil, throw: false, raise: false, locale: nil, **options) # TODO deprecate :raise
+      config = self.config
       locale ||= config.locale
       raise Disabled.new('t') if locale == false
-      enforce_available_locales!(locale)
+      if config.enforce_available_locales && !config.available_locales_set.include?(locale)
+        enforce_available_locales!(locale)
+      end
 
       backend = config.backend
 
@@ -410,6 +413,11 @@ module I18n
   private
 
     def translate_key(key, throw, raise, locale, backend, options)
+      # (before the `catch`, which costs as much as the rest)
+      if Backend::Simple === backend && (text = backend.quick_translate(locale, key, options))
+        return text
+      end
+
       result = catch(:exception) do
         backend.translate(locale, key, options)
       end

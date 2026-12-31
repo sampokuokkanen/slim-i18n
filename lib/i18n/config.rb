@@ -165,14 +165,18 @@ module I18n
 
     # Returns the current interpolation patterns. Defaults to
     # I18n::DEFAULT_INTERPOLATION_PATTERNS.
-    # Whether the placeholders are the usual ones. (Whoever has the Array can change it.)
-    def usual_interpolation_patterns? # :nodoc:
-      @@interpolation_patterns ||= nil
-      @@interpolation_patterns.nil? || @@interpolation_patterns == I18n::DEFAULT_INTERPOLATION_PATTERNS
+    @@interpolation_patterns = nil
+
+    # nil while they're the usual ones, and nobody has asked for the Array
+    def interpolation_patterns_in_use # :nodoc:
+      @@interpolation_patterns
     end
 
     def interpolation_patterns
-      @@interpolation_patterns ||= I18n::DEFAULT_INTERPOLATION_PATTERNS.dup
+      @@interpolation_patterns ||= begin
+        Backend::Quick.outdated!
+        I18n::DEFAULT_INTERPOLATION_PATTERNS.dup
+      end
     end
 
     # Sets the current interpolation patterns. Used to set a interpolation
@@ -182,6 +186,7 @@ module I18n
     #
     #   I18n.config.interpolation_patterns << /\{\{(\w+)\}\}/
     def interpolation_patterns=(interpolation_patterns)
+      Backend::Quick.outdated!
       @@interpolation_patterns = interpolation_patterns
     end
 

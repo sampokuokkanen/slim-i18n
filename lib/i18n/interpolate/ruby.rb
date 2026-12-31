@@ -27,7 +27,7 @@ module I18n
     end
 
     def interpolate_hash(string, values)
-      pattern = INTERPOLATION_PATTERNS_CACHE[config.interpolation_patterns]
+      pattern = INTERPOLATION_PATTERNS_CACHE[config.interpolation_patterns_in_use || DEFAULT_INTERPOLATION_PATTERNS]
       interpolated = false
 
       interpolated_string = string.gsub(pattern) do |match|

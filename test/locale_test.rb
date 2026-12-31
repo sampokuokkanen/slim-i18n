@@ -21,6 +21,7 @@ class I18nLocaleTest < I18n::TestCase
 
   # https://github.com/ruby-i18n/i18n/pull/767
   test "through a configuration that leads to another, too" do
+    I18n.config = nil
     I18n.locale = :de
     I18n.config = Proxy.new(I18n.config)
     assert_equal :fr, Thread.new { I18n.locale = :fr; I18n.locale }.value

@@ -31,7 +31,7 @@ class I18nQuickTest < I18n::TestCase
 
   OPTIONS = [{}, { name: "Ann" }, { name: nil }, { name: :sym, other: 1 }, { name: ->(_) { "called" } }, { a: 1, b: "%{a}" }, { "a|b": 1 }, { count: 0 }, { count: 1 },
              { count: 2, name: "x" }, { count: 1.0 }, { count: nil }, { count: "1" }, { default: "D %{name}", name: "x" }, { default: :plain }, { default: [:missing, :plain] },
-             { default: nil }, { default: "" }, { scope: :deep }, { scope: [:deep] }, { scope: "deep", name: "x" }, { scope: nil }, { scope: [] },
+             { default: [:missing, "S"] }, { default: [:missing, "S %{name}"], name: 1 }, { default: [:"deep.er", "S"], count: 2 }, { default: [:things, "S"], count: 2 }, { default: ["S", :plain] }, { default: [nil, :plain] }, { default: [] }, { default: :list }, { default: [:called, "S"] }, { default: "50%" }, { default: "S", fallback: false }, { default: :link, scope: :deep }, { default: [:er, "S"], scope: :deep }, { default: 5 }, { default: ->(*, **) { "p" } }, { raise: true }, { default: nil }, { default: "" }, { scope: :deep }, { scope: [:deep] }, { scope: "deep", name: "x" }, { scope: nil }, { scope: [] },
              { separator: "|" }, { resolve: false }, { skip_interpolation: true, name: "x" }, { deep_interpolation: true, name: "x" },
              { fallback: false }, { fallback: true, name: "x" }, { format: :a }, { object: 1 }].freeze
 
@@ -81,6 +81,21 @@ class I18nQuickTest < I18n::TestCase
     assert_equal "1", I18n.t(:a)
     I18n.backend.extend(Module.new { def lookup(*) = "extended" })
     assert_equal "extended", I18n.t(:a)
+  end
+
+  test "a translate of a subclass runs first" do
+    I18n.backend = Class.new(Plain) { def translate(*) = super.upcase }.new
+    I18n.backend.store_translations(:en, a: "a")
+    assert_equal "A", I18n.t(:a)
+  end
+
+  test "other placeholders, set before or after a text was kept" do
+    I18n.backend.store_translations(:en, a: "%{x} {{x}}")
+    assert_equal "1 {{x}}", I18n.t(:a, x: 1)
+    I18n.config.interpolation_patterns << /\{\{(\w+)\}\}/
+    assert_equal "1 1", I18n.t(:a, x: 1)
+    I18n.config.interpolation_patterns.pop
+    assert_equal "1 {{x}}", I18n.t(:a, x: 1)
   end
 
   test "threads that store and read at once" do
