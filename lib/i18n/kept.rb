@@ -8,36 +8,53 @@ module I18n
     # keys can come from what users type: past this many, a new value isn't kept
     LIMIT = 50_000
 
-    def initialize
-      @lock = Mutex.new
-      @published = {}.freeze
-      @waiting = {}
-      @reads = 0
-    end
+    if RUBY_ENGINE == "rubeam"
+      # (its objects are values, so the values are in a table that every process shares)
+      require "concurrent/map"
 
-    def [](key)
-      value = @published[key]
-      value.nil? ? waiting(key) : value
-    end
+      def initialize
+        @table = Concurrent::Map.new
+      end
 
-    def []=(key, value)
-      @lock.synchronize { @waiting[key] = value if size < LIMIT }
-    end
+      def [](key) = @table[key]
 
-    def size = @published.size + @waiting.size
+      def []=(key, value)
+        @table[key] = value if @table.size < LIMIT
+      end
 
-    private
-
-    def waiting(key)
-      @lock.synchronize do
-        value = @waiting[key]
-        value = @published[key] if value.nil?
-        next value if value.nil? || (@reads += 1) <= size
-
-        @published = @published.merge(@waiting).freeze
+      def size = @table.size
+    else
+      def initialize
+        @lock = Mutex.new
+        @published = {}.freeze
         @waiting = {}
         @reads = 0
-        value
+      end
+
+      def [](key)
+        value = @published[key]
+        value.nil? ? waiting(key) : value
+      end
+
+      def []=(key, value)
+        @lock.synchronize { @waiting[key] = value if size < LIMIT }
+      end
+
+      def size = @published.size + @waiting.size
+
+      private
+
+      def waiting(key)
+        @lock.synchronize do
+          value = @waiting[key]
+          value = @published[key] if value.nil?
+          next value if value.nil? || (@reads += 1) <= size
+
+          @published = @published.merge(@waiting).freeze
+          @waiting = {}
+          @reads = 0
+          value
+        end
       end
     end
   end

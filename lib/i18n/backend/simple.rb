@@ -47,6 +47,7 @@ module I18n
             stored = translations
             merged = Utils.deep_merge(stored[locale], data)
             @translations = stored.merge(locale => merged.freeze).freeze
+            Quick.outdated!
             merged
           end
         end
@@ -64,6 +65,7 @@ module I18n
         def reload!
           @initialized = false
           @translations = nil
+          Quick.outdated!
           super
         end
 
@@ -115,14 +117,14 @@ module I18n
       # and every error, from the methods above.
       def translate(locale, key, options = EMPTY_HASH)
         quick = @quick
-        quick = new_quick unless quick&.current?(@translations)
+        quick = new_quick unless quick&.current?
         quick.translate(locale, key, options) || super
       end
 
       # The same for I18n.translate, unless another translate comes before the one above
       def quick_translate(locale, key, options) # :nodoc:
         quick = @quick
-        quick = new_quick unless quick&.current?(@translations)
+        quick = new_quick unless quick&.current?
         quick.translate(locale, key, options) if quick.first
       end
 
@@ -148,7 +150,7 @@ module I18n
 
       def new_quick
         init_translations unless initialized?
-        @quick = Quick.for(self, translations)
+        @quick = Quick.for(self)
       end
     end
   end

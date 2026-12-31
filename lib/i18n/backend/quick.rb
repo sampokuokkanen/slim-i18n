@@ -6,8 +6,7 @@ module I18n
     #
     # It answers only what it's sure of: a String, or a Hash of plural forms, that's found under
     # its key, with a value for each placeholder. For the rest it returns nil, and the general
-    # code runs. It holds for one table of translations: a store makes another table, and with it
-    # another Quick.
+    # code runs. A store, like anything else that can change a text, makes every Quick outdated.
     class Quick
       # A text without placeholders has no parts. A part is a String or a placeholder's Symbol.
       Text = Struct.new(:text, :parts)
@@ -27,14 +26,11 @@ module I18n
 
       # Never answers
       class None
-        def initialize(translations, generation)
-          @translations = translations
+        def initialize(generation)
           @generation = generation
         end
 
-        def current?(translations)
-          @translations.equal?(translations) && @generation == Quick.generation
-        end
+        def current? = @generation == Quick.generation
 
         def first = false
         def translate(_locale, _key, _options) = nil
@@ -45,13 +41,16 @@ module I18n
       class << self
         attr_reader :generation
 
-        # Something that the kept texts depend on has changed
+        # Something that the kept texts depend on has changed: the translations of a backend, its
+        # methods, a setting
         def outdated!
           @generation += 1
         end
 
-        def for(backend, translations)
-          own_methods?(backend) ? new(backend, translations, generation) : None.new(translations, generation)
+        # (the number is read before the translations: what's stored in between makes this one outdated)
+        def for(backend)
+          generation = self.generation
+          own_methods?(backend) ? new(backend, backend.translations, generation) : None.new(generation)
         end
 
         # (naming it would load it, and I18n.fallbacks with it)
@@ -59,22 +58,23 @@ module I18n
 
         private
 
+        DECIDING = %i[lookup resolve resolve_entry default interpolate translations on_fallback].freeze
+        private_constant :DECIDING
+
         # Whether each method that decides about a text is the one written here. (A translate of a
         # subclass, or in front of Simple's, comes before this one: it calls it or it doesn't.)
         def own_methods?(backend)
           own = [Simple::Implementation, Base]
           own << Fallbacks if fallbacks?(backend)
+          # (RuBEAM's objects have no class of their own)
+          classes = (RUBY_ENGINE == "rubeam" ? backend.class : backend.singleton_class).ancestors
+          behind = classes.drop(classes.index(Simple) + 1)
 
-          %i[translate lookup resolve resolve_entry default interpolate translations on_fallback].all? do |name|
-            method = backend.method(name) if backend.respond_to?(name, true)
-            if name == :translate
-              method = method.super_method until method.owner == Simple
-              method = method.super_method
-            end
-            method = method.super_method while method && own.include?(method.owner)
-            method.nil?
-          end
+          (behind - own).none? { |c| defines?(c, :translate) } &&
+            (classes - own).none? { |c| DECIDING.any? { |name| defines?(c, name) } }
         end
+
+        def defines?(mod, name) = mod.method_defined?(name, false) || mod.private_method_defined?(name, false)
       end
 
       def initialize(backend, translations, generation)
@@ -93,9 +93,7 @@ module I18n
       # Whether the backend's first translate is Simple's
       attr_reader :first
 
-      def current?(translations)
-        @translations.equal?(translations) && @generation == Quick.generation
-      end
+      def current? = @generation == Quick.generation
 
       def translate(locale, key, options)
         return unless (Symbol === key || String === key) && !key.empty?
