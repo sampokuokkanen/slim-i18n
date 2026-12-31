@@ -286,9 +286,10 @@ module I18n
           end
         end
 
-        # A format, split at the names that aren't strftime's to write: "%a, %d" is ["", "%a", ", %d"]
+        # A format, split at the names that aren't strftime's to write: "%a, %d" is ["", "%a", ", %d"].
+        # (%% as well: "%%a" is an escaped %, and no name)
         FORMATS = Kept.new
-        NAMES = /(%\^?[aAbBpP])/
+        NAMES = /(%%|%\^?[aAbBpP])/
         private_constant :FORMATS, :NAMES
 
         def translate_localization_format(locale, object, format, options)
@@ -305,6 +306,8 @@ module I18n
 
         def localized_name(locale, object, code, format)
           kind = code[-1]
+          return code if kind == '%'
+
           name = case kind
           when 'a' then name_of(:"date.abbr_day_names", locale, format)[object.wday]
           when 'A' then name_of(:"date.day_names", locale, format)[object.wday]
