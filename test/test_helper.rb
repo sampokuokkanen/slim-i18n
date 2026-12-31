@@ -1,4 +1,5 @@
 require 'minitest/autorun'
+require 'date'
 require 'i18n'
 require_relative 'support'
 require_relative 'shared'

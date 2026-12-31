@@ -7,7 +7,7 @@ if ENV["FALLBACKS"]
   I18n.fallbacks = [:en]
 end
 I18n.enforce_available_locales = true
-I18n.backend.store_translations(:en, shop: { title: "Shops", hi: "Hello %{name}", items: { one: "one item", other: "%{count} items" }, only_en: "x" }, date: { formats: { default: "%Y-%m-%d" } }, time: { formats: { default: "%a, %d %b %Y" }, am: "am", pm: "pm" })
+I18n.backend.store_translations(:en, shop: { title: "Shops", hi: "Hello %{name}", items: { one: "one item", other: "%{count} items" }, only_en: "x" }, date: { formats: { default: "%Y-%m-%d" }, abbr_day_names: %w[Sun Mon Tue Wed Thu Fri Sat], abbr_month_names: [nil, *%w[Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec]] }, time: { formats: { default: "%a, %d %b %Y" }, am: "am", pm: "pm" })
 I18n.backend.store_translations(:ja, shop: { title: "店" })
 def m(name)
   yield
@@ -27,5 +27,8 @@ m("t default") { I18n.t("shop.none", default: "d") }
 m("I18n.locale") { I18n.locale }
 m("with_locale") { I18n.with_locale(:ja) { } }
 d = Time.new(2026, 1, 2)
+abort "a date without names" unless I18n.l(d) == "Fri, 02 Jan 2026"
 m("l time") { I18n.l(d) }
+m("(its strftime)") { d.strftime("%a, %d %b %Y") }
+m("t default: [symbol, text]") { I18n.t("shop.none", default: [:"shop.no", "Name"]) }
 m("t ja missing, fallback") { I18n.t("shop.only_en", locale: :ja) } if ENV["FALLBACKS"]

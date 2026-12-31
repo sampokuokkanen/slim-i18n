@@ -8,20 +8,10 @@ class I18nMiddlewareTest < I18n::TestCase
     @middleware = I18n::Middleware.new(@app)
   end
 
-  test "middleware initializes new config object after request" do
-    old_i18n_config_object_id = if Fiber.respond_to?(:[])
-      Fiber[:i18n_config].object_id
-    else
-      Thread.current.thread_variable_get(:i18n_config).object_id
-    end
+  test "a configuration set for a request is gone after it" do
+    I18n.config = mine = I18n::Config.new
     @middleware.call({})
-
-    updated_i18n_config_object_id = if Fiber.respond_to?(:[])
-      Fiber[:i18n_config].object_id
-    else
-      Thread.current.thread_variable_get(:i18n_config).object_id
-    end
-    refute_equal updated_i18n_config_object_id, old_i18n_config_object_id
+    refute_same mine, I18n.config
   end
 
   test "successfully resets i18n locale to default locale by defining new config" do

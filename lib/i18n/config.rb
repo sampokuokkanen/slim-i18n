@@ -26,7 +26,7 @@ module I18n
       self
     end
 
-    # Sets the current locale pseudo-globally, i.e. in the Thread.current or Fiber local hash.
+    # Sets the locale of this configuration.
     def locale=(locale)
       I18n.enforce_available_locales!(locale)
       @locale = locale && locale.to_sym
