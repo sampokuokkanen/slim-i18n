@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'i18n/version'
-require 'i18n/kept'
+require 'i18n/held'
 require 'i18n/utils'
 require 'i18n/exceptions'
 require 'i18n/interpolate/ruby'
@@ -37,7 +37,7 @@ module I18n
   # before any I18n.translate (etc) calls are made.
   def self.reserve_key(key)
     RESERVED_KEYS << key.to_sym
-    Backend::Quick.outdated!
+    Held.outdated!
     @reserved_keys_pattern = nil
   end
 
@@ -464,13 +464,11 @@ module I18n
       end
     end
 
-    NORMALIZED_KEYS = Kept.new # (with the default separator)
-    private_constant :NORMALIZED_KEYS
-
     def normalize_key(key, separator)
       return split_key(key, separator) unless separator == '.'
 
-      NORMALIZED_KEYS[key] || (NORMALIZED_KEYS[key] = split_key(key, separator).freeze)
+      key = key.dup.freeze if Array === key
+      Held.kept(:keys, key) { split_key(key, separator).freeze }
     end
 
     def split_key(key, separator)

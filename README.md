@@ -6,22 +6,24 @@ A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with th
 
 ## What's different from i18n
 
-- **Speed:** a text is split at its placeholders once, and kept. On CRuby 4.1-dev with YJIT, against i18n 1.15.2
+- **Speed:** the texts of a locale are split at their placeholders when it's first used, and kept under their whole keys. On CRuby 4.1-dev with YJIT, against i18n 1.15.2
   (`bench/calls.rb`, with fallbacks, on a busy laptop):
 
   | | i18n | slim-i18n |
   |---|---:|---:|
-  | `t("shop.title")` | 1,610 ns, 12 objects | 319 ns, 3 objects |
-  | with `%{name}` | 3,185 ns, 21 objects | 481 ns, 4 objects |
-  | with `count:` | 3,296 ns, 21 objects | 497 ns, 4 objects |
-  | with `default: [:other, "Name"]` | 4,394 ns, 36 objects | 745 ns, 8 objects |
-  | `l(time)` with names of days and months | 7,710 ns, 46 objects | 3,370 ns, 27 objects |
+  | `t("shop.title")` | 1,610 ns, 12 objects | 335 ns, 3 objects |
+  | with `%{name}` | 3,185 ns, 21 objects | 518 ns, 4 objects |
+  | with `count:` | 3,296 ns, 21 objects | 521 ns, 4 objects |
+  | with `default: [:other, "Name"]` | 4,394 ns, 36 objects | 1,058 ns, 7 objects |
+  | `l(time)` with names of days and months | 7,710 ns, 46 objects | 3,508 ns, 27 objects |
 
 - **The same answers.** The fast way answers only what it's sure of; everything else (procs, links, errors, a backend with
   methods of its own) goes the way it does in i18n. The tests compare the two over thousands of combinations.
 - **The locale is a Symbol in the fiber's storage**, and the configuration around it is shared. A thread or fiber starts
   with the locale of the one that made it, and can't change another's.
-- **Stored translations are frozen tables.** Change them with `store_translations`, not in place.
+- **Stored translations are frozen tables.** Change them with `store_translations`, not in place. A backend has only a number;
+  what it holds is in one table that every change replaces, so readers need no lock.
+- **`with_locale` leaves nothing behind:** i18n leaves the locale from before it set, and doesn't see a new `default_locale` after.
 - **Fixes that are open pull requests of i18n**, taken in their authors' names (see the log): numbers 754, 755, 768, 769, 770, 771,
   773, 774 and 775. What 753 fixes can't happen here, nor 767 unless you wrap a `Config` made by hand.
 - **Not included:** the `Cache`, `CacheFile`, `Cascade`, `Flatten`, `Gettext`, `InterpolationCompiler`, `KeyValue`, `LazyLoadable`,
@@ -37,7 +39,9 @@ gem "slim-i18n", github: "sampokuokkanen/slim-i18n"
 override "i18n", with: "slim-i18n", in: "activesupport"
 ```
 
-Tested on CRuby and JRuby; [RuBEAM](https://github.com/sampokuokkanen/RuBEAM) is next.
+Tested on CRuby and JRuby. The same code runs on [RuBEAM](https://github.com/sampokuokkanen/RuBEAM), where objects are values
+and each thread has its own memory: `t("shop.title")` takes 0.8 µs there, 5.3 with i18n (with fixes to RuBEAM that aren't in its
+`main` yet).
 
 ## Tests
 

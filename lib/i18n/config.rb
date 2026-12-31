@@ -94,7 +94,7 @@ module I18n
 
     # Sets the current default scope separator.
     def default_separator=(separator)
-      Backend::Quick.outdated!
+      Held.outdated!
       @@default_separator = separator
     end
 
@@ -174,7 +174,7 @@ module I18n
 
     def interpolation_patterns
       @@interpolation_patterns ||= begin
-        Backend::Quick.outdated!
+        Held.outdated!
         I18n::DEFAULT_INTERPOLATION_PATTERNS.dup
       end
     end
@@ -186,7 +186,7 @@ module I18n
     #
     #   I18n.config.interpolation_patterns << /\{\{(\w+)\}\}/
     def interpolation_patterns=(interpolation_patterns)
-      Backend::Quick.outdated!
+      Held.outdated!
       @@interpolation_patterns = interpolation_patterns
     end
 

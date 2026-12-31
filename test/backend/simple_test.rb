@@ -189,7 +189,7 @@ class I18nBackendSimpleTest < I18n::TestCase
 
   test "simple reload_translations: unloads translations" do
     I18n.backend.reload!
-    assert_nil translations
+    assert_empty translations
   end
 
   test "simple reload_translations: uninitializes the backend" do

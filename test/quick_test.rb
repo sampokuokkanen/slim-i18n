@@ -83,6 +83,38 @@ class I18nQuickTest < I18n::TestCase
     assert_equal "extended", I18n.t(:a)
   end
 
+  test "the version is another one after each change, and for each backend" do
+    I18n.backend.reload!
+    assert_nil I18n.backend.translations_version
+    I18n.eager_load!
+    versions = [I18n.backend.translations_version]
+    I18n.t(:a)
+    assert_equal versions.last, I18n.backend.translations_version
+    I18n.backend.store_translations(:en, a: "1")
+    versions << I18n.backend.translations_version
+    I18n.default_separator = "|"
+    versions << I18n.backend.translations_version
+    versions << Plain.new.tap(&:eager_load!).translations_version
+    assert_equal versions.uniq, versions
+  end
+
+  test "a copy of a backend has the translations, and changes of its own" do
+    I18n.backend.store_translations(:en, a: "1")
+    copy = I18n.backend.dup
+    copy.store_translations(:en, a: "2")
+    I18n.backend.store_translations(:en, b: "3")
+    assert_equal ["1", "2", nil], [I18n.t(:a), copy.translate(:en, :a), copy.translate(:en, :b, default: nil)]
+  end
+
+  test "what a backend holds goes with it" do
+    held = I18n::Held.instance_variable_get(:@contents)
+    50.times { Plain.new.store_translations(:en, a: "a") }
+    GC.start
+    Plain.new
+    left = I18n::Held.instance_variable_get(:@contents).size - held.size
+    assert_operator left, :<, 40 if RUBY_ENGINE == "ruby"
+  end
+
   test "a translate of a subclass runs first" do
     I18n.backend = Class.new(Plain) { def translate(*) = super.upcase }.new
     I18n.backend.store_translations(:en, a: "a")
@@ -109,7 +141,7 @@ class I18nQuickTest < I18n::TestCase
   private
 
   def quick_answer(backend, locale, key, options)
-    backend.send(:new_quick).translate(locale, key, options)
+    backend.quick.translate(backend, locale, key, options)
   rescue I18n::InvalidPluralizationData
     nil # (raised by the same method as in the general code)
   end

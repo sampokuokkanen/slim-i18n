@@ -12,9 +12,8 @@ module I18n
   INTERPOLATION_PATTERN = Regexp.union(DEFAULT_INTERPOLATION_PATTERNS)
   deprecate_constant :INTERPOLATION_PATTERN
 
-  # (by a copy of the Array: whoever changes theirs would find what it was before)
-  INTERPOLATION_PATTERNS_CACHE = Kept.new
-  private_constant :INTERPOLATION_PATTERNS_CACHE
+  DEFAULT_PATTERN = Regexp.union(DEFAULT_INTERPOLATION_PATTERNS)
+  private_constant :DEFAULT_PATTERN
 
   class << self
     # Return String or raises MissingInterpolationArgument exception.
@@ -26,9 +25,9 @@ module I18n
     end
 
     def interpolate_hash(string, values)
-      patterns = config.interpolation_patterns_in_use || DEFAULT_INTERPOLATION_PATTERNS
-      pattern = INTERPOLATION_PATTERNS_CACHE[patterns] ||
-        (INTERPOLATION_PATTERNS_CACHE[patterns.dup.freeze] = Regexp.union(patterns))
+      # (by a copy of the Array: whoever changes theirs would find what it was before)
+      patterns = config.interpolation_patterns_in_use&.dup&.freeze
+      pattern = patterns ? Held.kept(:patterns, patterns) { Regexp.union(patterns) } : DEFAULT_PATTERN
       interpolated = false
 
       interpolated_string = string.gsub(pattern) do |match|

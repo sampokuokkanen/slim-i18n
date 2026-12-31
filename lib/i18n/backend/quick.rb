@@ -2,102 +2,126 @@
 
 module I18n
   module Backend
-    # The texts of a Simple backend, split at their placeholders the first time they're asked for.
+    # The texts of a Simple backend by their whole key ("shop.title"), split at their placeholders: a
+    # frozen Hash for each locale, made when the locale is first used.
     #
     # It answers only what it's sure of: a String, or a Hash of plural forms, that's found under
     # its key, with a value for each placeholder. For the rest it returns nil, and the general
-    # code runs. A store, like anything else that can change a text, makes every Quick outdated.
-    class Quick
-      # A text without placeholders has no parts. A part is a String or a placeholder's Symbol.
-      Text = Struct.new(:text, :parts)
-      # The Hash of plural forms, and the Text of each
+    # code runs. A store, or anything else that can change a text, throws it away.
+    class Quick < Data.define(:usable, :first, :fallbacks, :own_plural, :patterns, :locales)
+      # In a locale's Hash: a text without placeholders is a String, and one with them an Array of its
+      # Strings and the placeholders' Symbols. false is for the general code. So is each key that
+      # isn't there, in a locale that's ODD (it has links, which lead anywhere).
+      # The Hash of plural forms, and the text of each
       Plural = Struct.new(:entry, :forms)
       # An Array (names of days, …), given as it is when there's nothing to fill in
       List = Struct.new(:entries)
+      ODD = :odd
+      NO_TEXTS = {}.freeze
 
       # Options that the general code handles
       OTHERS = %i[separator skip_interpolation fallback_in_progress fallback_original_locale].to_h { |k| [k, true] }.freeze
-      SCOPES = 0
-      private_constant :SCOPES
 
       PLACEHOLDER = /%\{([\w|]+)\}/
       # What only the general code writes: %% and %<name>.2f
       OTHER_PLACEHOLDER = /%%|%<\w+>/
 
-      # Never answers
-      class None
-        def initialize(generation)
-          @generation = generation
-        end
-
-        def current? = @generation == Quick.generation
-
-        def first = false
-        def translate(_locale, _key, _options) = nil
-      end
-
-      @generation = 0
+      DECIDING = %i[lookup resolve resolve_entry default interpolate translations on_fallback].freeze
+      private_constant :DECIDING
 
       class << self
-        attr_reader :generation
-
-        # Something that the kept texts depend on has changed: the translations of a backend, its
-        # methods, a setting
-        def outdated!
-          @generation += 1
-        end
-
-        # (the number is read before the translations: what's stored in between makes this one outdated)
         def for(backend)
-          generation = self.generation
-          own_methods?(backend) ? new(backend, backend.translations, generation) : None.new(generation)
+          new(
+            usable: I18n.default_separator == '.' && own_methods?(backend),
+            first: backend.method(:translate).owner == Simple,
+            fallbacks: fallbacks?(backend),
+            own_plural: backend.method(:pluralize).owner == Base,
+            # (once somebody has had the Array of patterns, it can change at any time)
+            patterns: I18n.config.interpolation_patterns_in_use,
+            locales: NO_TEXTS
+          )
         end
 
-        # (naming it would load it, and I18n.fallbacks with it)
-        def fallbacks?(backend) = !Backend.autoload?(:Fallbacks) && backend.is_a?(Fallbacks)
+        # {"shop.title" => its text}
+        def texts(translations)
+          found = {}
+          whole = add(translations, nil, found)
+          whole ? found.freeze : { ODD => true }.freeze
+        end
 
         private
 
-        DECIDING = %i[lookup resolve resolve_entry default interpolate translations on_fallback].freeze
-        private_constant :DECIDING
+        # (naming it would load it, and I18n.fallbacks with it)
+        def fallbacks?(backend) = !Backend.autoload?(:Fallbacks) && backend.is_a?(Fallbacks)
 
         # Whether each method that decides about a text is the one written here. (A translate of a
         # subclass, or in front of Simple's, comes before this one: it calls it or it doesn't.)
         def own_methods?(backend)
           own = [Simple::Implementation, Base]
           own << Fallbacks if fallbacks?(backend)
-          # (RuBEAM's objects have no class of their own)
-          classes = (RUBY_ENGINE == "rubeam" ? backend.class : backend.singleton_class).ancestors
+          classes = backend.class.ancestors
           behind = classes.drop(classes.index(Simple) + 1)
 
           (behind - own).none? { |c| defines?(c, :translate) } &&
-            (classes - own).none? { |c| DECIDING.any? { |name| defines?(c, name) } }
+            (classes - own).none? { |c| DECIDING.any? { |name| defines?(c, name) } } &&
+            # (those of the object alone)
+            DECIDING.all? { |name| !backend.respond_to?(name, true) || own.include?(backend.method(name).owner) }
         end
 
         def defines?(mod, name) = mod.method_defined?(name, false) || mod.private_method_defined?(name, false)
+
+        # false when two names are the same one here (1 and :"1")
+        def add(hash, prefix, found)
+          hash.each do |name, value|
+            name = name.to_s
+            # (the general code splits its keys at each ".", and never finds this)
+            next if value.nil? || name.empty? || name.include?('.')
+
+            found[ODD] = true if Symbol === value || name.start_with?('+')
+            name = "#{prefix}.#{name}" if prefix
+            return false if found.key?(name)
+
+            found[name.freeze] = text(value)
+            return false if Hash === value && !add(value, name, found)
+          end
+          true
+        end
+
+        def text(value)
+          case value
+          when String then split(value)
+          when Hash then plural_forms(value)
+          when Array then List.new(value).freeze
+          else false
+          end
+        end
+
+        def split(string)
+          return false unless string.instance_of?(String) && !string.match?(OTHER_PLACEHOLDER) && !string.match?(I18n.reserved_keys_pattern)
+
+          parts = string.split(PLACEHOLDER, -1)
+          return -string if parts.size < 2
+
+          parts.each_with_index.filter_map { |part, i| i.odd? ? part.to_sym : (-part unless part.empty?) }.freeze
+        rescue ::ArgumentError
+          false # (bytes that aren't valid in its encoding)
+        end
+
+        def plural_forms(hash)
+          forms = {}
+          hash.each do |name, value|
+            form = split(value) if String === value
+            forms[name] = form if form
+          end
+          forms.empty? ? false : Plural.new(hash, forms.freeze).freeze
+        end
       end
 
-      def initialize(backend, translations, generation)
-        @backend = backend
-        @translations = translations
-        @generation = generation
-        @first = backend.method(:translate).owner == Simple
-        @fallbacks = Quick.fallbacks?(backend)
-        # (once somebody has had the Array of patterns, it can change at any time)
-        @patterns = I18n.config.interpolation_patterns_in_use
-        @own_plural = backend.method(:pluralize).owner == Base
-        # (those with a scope beside the others, by it: no key is an Integer)
-        @entries = translations.to_h { |locale, _| [locale, Kept.new.tap { |kept| kept[SCOPES] = Kept.new }] }.freeze
-      end
+      def outdated = with(locales: NO_TEXTS)
 
-      # Whether the backend's first translate is Simple's
-      attr_reader :first
-
-      def current? = @generation == Quick.generation
-
-      def translate(locale, key, options)
-        return unless (Symbol === key || String === key) && !key.empty?
-        return if @patterns && @patterns != DEFAULT_INTERPOLATION_PATTERNS
+      def translate(backend, locale, key, options)
+        return unless usable && (Symbol === key || String === key)
+        return if patterns && patterns != DEFAULT_INTERPOLATION_PATTERNS
 
         if options.empty?
           scope = default = nil
@@ -107,23 +131,23 @@ module I18n
           scope = options[:scope]
           default = options[:default]
         end
-        found = entry(locale, key, scope)
+        found = entry(backend, locale, key, scope)
 
         if found.nil?
-          return if default.nil? && (!@fallbacks || options.key?(:default))
+          return if default.nil? && (!fallbacks || options.key?(:default))
 
-          locale, found = elsewhere(locale, key, scope, default, options)
+          locale, found = elsewhere(backend, locale, key, scope, default, options)
+        end
+
+        if Plural === found
+          return unless (count = options[:count])
+
+          found = plural(backend, locale, found, count)
         end
 
         case found
-        when Text
-          parts = found.parts
-          parts ? fill(parts, options) : +found.text
-        when Plural
-          return unless (count = options[:count]) && (found = plural(locale, found, count))
-
-          parts = found.parts
-          parts ? fill(parts, options) : +found.text
+        when String then +found
+        when Array then fill(found, options)
         when List
           found.entries if options.all? { |name, _| RESERVED_KEYS.include?(name) }
         end
@@ -133,94 +157,53 @@ module I18n
 
       # In the locales to fall back to, the key and then the Symbols among the defaults in each; then
       # the default that's a String
-      def elsewhere(locale, key, scope, default, options)
-        locales = @fallbacks && options.fetch(:fallback, true) ? I18n.fallbacks[locale] : [locale]
+      def elsewhere(backend, locale, key, scope, default, options)
+        others = fallbacks && options.fetch(:fallback, true) ? I18n.fallbacks[locale] : [locale]
         defaults = Array === default ? default : [default]
         symbols = defaults.take_while { |item| Symbol === item }
 
-        locales.each do |other|
-          found = entry(other, key, scope)
+        others.each do |other|
+          found = entry(backend, other, key, scope)
           return other, found unless found.nil?
 
           symbols.each do |symbol|
-            found = entry(other, symbol, scope)
+            found = entry(backend, other, symbol, scope)
             return other, found unless found.nil?
           end
         end
 
         text = defaults[symbols.size]
-        [locale, Text.new(text, nil)] if text.instance_of?(String) && !text.include?('%')
+        [locale, text] if text.instance_of?(String) && !text.include?('%')
       end
 
-      # The Text, Plural or List of a key, false for another kind of value, nil if there's none
-      def entry(locale, key, scope)
-        kept = @entries[locale]
-        if kept.nil?
-          return unless String === locale && @entries.key?(locale.to_sym)
-
-          kept = @entries[locale = locale.to_sym]
-        end
-        if scope
-          scoped = kept[SCOPES][scope]
-          kept[SCOPES][Array === scope ? scope.dup.freeze : scope] = scoped = Kept.new if scoped.nil?
-          kept = scoped
-        end
-
-        found = kept[key]
-        if found.nil?
-          found = read(locale, key, scope)
-          kept[key] = found.nil? ? :none : found
-        end
-        found == :none ? nil : found
-      end
-
-      def read(locale, key, scope)
-        keys = I18n.normalize_keys(locale, key, scope)
-        return false if keys.size < 2
-
-        value = keys.inject(@translations) do |hash, name|
-          # (a link on the way is for the general code)
-          return hash.nil? ? nil : false unless Hash === hash
-
-          hash.fetch(name) { hash[name.to_s.to_sym] }
-        end
-
-        case value
+      # What's in the locale's Hash, false for the general code, nil if there's nothing
+      def entry(backend, locale, key, scope)
+        texts = locales[locale] || backend.quick_texts(locale)
+        key = key.name if Symbol === key
+        case scope
         when nil then nil
-        when String then text(value) || false
-        when Hash then plural_forms(value) || false
-        when Array then List.new(value).freeze
-        else false
+        when Symbol, String then key = "#{scope}.#{key}"
+        when Array then key = "#{scope.size == 1 ? scope[0] : scope.join('.')}.#{key}" unless scope.empty?
+        else return false
         end
+
+        found = texts[key]
+        found.nil? && (texts.key?(ODD) || odd?(key)) ? false : found
       end
 
-      def text(string)
-        return unless string.instance_of?(String) && !string.match?(OTHER_PLACEHOLDER) && !string.match?(I18n.reserved_keys_pattern)
-
-        parts = string.split(PLACEHOLDER, -1)
-        parts = parts.each_with_index.filter_map { |part, i| i.odd? ? part.to_sym : (-part unless part.empty?) }.freeze
-        Text.new(-string, (parts if parts.any?(Symbol))).freeze
-      rescue ::ArgumentError
-        nil # (bytes that aren't valid in its encoding)
+      # What the general code finds in its own way: "a..b" is a.b, "+1" is 1
+      def odd?(key)
+        key.empty? || key.start_with?('.', '+') || key.end_with?('.') || key.include?('..') || key.include?('.+')
       end
 
-      def plural_forms(hash)
-        forms = {}.compare_by_identity
-        hash.each_value do |value|
-          form = text(value) if String === value
-          forms[value] = form if form
-        end
-        Plural.new(hash, forms.freeze).freeze unless forms.empty?
-      end
-
-      def plural(locale, plural, count)
+      def plural(backend, locale, plural, count)
         entry = plural.entry
-        form = if @own_plural
-          entry[count == 0 && entry.key?(:zero) ? :zero : (count == 1 ? :one : :other)]
+        name = if own_plural
+          count == 0 && entry.key?(:zero) ? :zero : (count == 1 ? :one : :other)
         else
-          @backend.send(:pluralize, locale, entry, count)
+          entry.key(backend.send(:pluralize, locale, entry, count))
         end
-        plural.forms[form]
+        plural.forms[name]
       end
 
       def fill(parts, options)

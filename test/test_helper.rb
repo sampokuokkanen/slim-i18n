@@ -32,7 +32,7 @@ class I18n::TestCase < Minitest::Test
   protected
 
   def translations
-    I18n.backend.instance_variable_get(:@translations)
+    I18n.backend.send(:translations)
   end
 
   def store_translations(locale, data, options = I18n::EMPTY_HASH)
