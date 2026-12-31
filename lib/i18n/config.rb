@@ -201,7 +201,12 @@ module I18n
 
       def locale=(locale)
         I18n.enforce_available_locales!(locale)
-        Fiber[:i18n_locale] = locale && locale.to_sym
+        self.fiber_locale = locale && locale.to_sym
+      end
+
+      # (nil: as if none had been set)
+      def fiber_locale=(locale) # :nodoc:
+        Fiber[:i18n_locale] = locale
       end
 
       # A copy is a configuration of its own

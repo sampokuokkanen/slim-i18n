@@ -371,7 +371,7 @@ module I18n
         ensure
           if current_config.nil?
             Fiber[:i18n_config] = nil
-            Fiber[:i18n_locale] = current_locale
+            Config::SHARED.fiber_locale = current_locale
           elsif current_config.frozen? || current_config.instance_of?(Config)
             Fiber[:i18n_config] = current_config
           else
