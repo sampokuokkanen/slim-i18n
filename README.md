@@ -2,7 +2,7 @@
 
 A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with the same API for what applications use.
 
-**Early days.** It passes i18n's own tests for what it includes, and Rails' tests about texts, but no application uses it yet.
+**Early days.** It passes i18n's own tests for what it includes (but one: texts are frozen here), and Rails' tests about texts, but no application uses it yet.
 
 ## What's different from i18n
 
@@ -11,14 +11,27 @@ A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with th
 
   | | i18n | slim-i18n |
   |---|---:|---:|
-  | `t("shop.title")` | 1,579 ns, 12 objects | 329 ns, 3 objects |
+  | `t("shop.title")` | 1,579 ns, 12 objects | 312 ns, 2 objects |
   | with `%{name}` | 3,118 ns, 21 objects | 492 ns, 4 objects |
   | with `count:` | 3,240 ns, 21 objects | 484 ns, 4 objects |
   | with `default: [:other, "Name"]` | 4,336 ns, 36 objects | 1,010 ns, 7 objects |
-  | `l(time)` with names of days and months | 7,555 ns, 46 objects | 3,413 ns, 27 objects |
+  | `l(time)` with names of days and months | 7,555 ns, 46 objects | 3,413 ns, 26 objects |
+
+  One of the objects is the key, `"shop.title"`: with a Symbol, or `# frozen_string_literal: true`, `t` makes one only.
 
 - **The same answers.** The fast way answers only what it's sure of; everything else (procs, links, errors, a backend with
   methods of its own) goes the way it does in i18n. The tests compare the two over thousands of combinations.
+- **Texts are frozen**, as literals are with `# frozen_string_literal: true`. i18n makes a copy for each call; here you get the
+  text that's kept. Code that changes one in place raises a `FrozenError`, and needs a copy of its own:
+
+  ```ruby
+  t("shop.title") << "!"     # FrozenError
+  t("shop.title") + "!"      # a new String
+  (+t("shop.title")) << "!"  # a copy, which can be changed
+  ```
+
+  So is a `default:` that's given back, as a copy: your own String stays as it was. A text with values filled in (`%{name}`) is a new
+  String each time, and isn't frozen.
 - **The locale is a Symbol in the fiber's storage**, and the configuration around it is shared. A thread or fiber starts
   with the locale of the one that made it, and can't change another's.
 - **`I18n.locale_changed`** is called each time a fiber's locale or configuration has been set. It does nothing: a framework that keeps

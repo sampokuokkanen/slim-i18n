@@ -146,6 +146,13 @@ module I18n
     # value for the key +bar+ will be interpolated into the translation:
     #   I18n.t :foo, :bar => 'baz' # => 'foo baz'
     #
+    # *FROZEN TEXTS*
+    #
+    # A text is frozen, as a literal is with <tt># frozen_string_literal: true</tt>: it's the one that's
+    # kept, not a copy. One with values filled in is a new String. To change a text, take a copy:
+    #   I18n.t(:foo) + '!'
+    #   (+I18n.t(:foo)) << '!'
+    #
     # *PLURALIZATION*
     #
     # Translation data can contain pluralized translations. Pluralized translations

@@ -56,14 +56,27 @@ class I18nQuickTest < I18n::TestCase
     end
   end
 
-  test "a text can be changed by who gets it" do
-    I18n.backend.store_translations(:en, a: "a", b: "%{x}b")
+  test "a text is frozen and always the same one; with values filled in it's a new String" do
+    I18n.backend.store_translations(:en, a: "a", b: "%{x}b", c: { one: +"one", other: "%{count}" })
+    assert_raises(FrozenError) { I18n.t(:a) << "!" }
+    assert_same I18n.t(:a), I18n.t(:a) if RUBY_ENGINE == "ruby"
+    assert_predicate I18n.t(:c, count: 1), :frozen?
     2.times do
-      I18n.t(:a) << "!"
+      (+I18n.t(:a)) << "!"
       I18n.t(:b, x: 1) << "!"
+      I18n.t(:c, count: 2) << "!"
     end
-    assert_equal "a", I18n.t(:a)
-    assert_equal "1b", I18n.t(:b, x: 1)
+    assert_equal %w[a 1b 2], [I18n.t(:a), I18n.t(:b, x: 1), I18n.t(:c, count: 2)]
+  end
+
+  test "a default is frozen, and the caller's own String isn't" do
+    [{}, { separator: "|" }].each do |options|
+      mine = +"mine"
+      text = I18n.t(:missing, default: mine, **options)
+      assert_equal "mine", text
+      assert_predicate text, :frozen?
+      refute_predicate mine, :frozen?
+    end
   end
 
   test "a store, a reload, a separator and new methods are noticed" do
@@ -148,7 +161,7 @@ class I18nQuickTest < I18n::TestCase
 
   def answer(backend, locale, key, options)
     I18n.backend = backend
-    [catch(:exception) { backend.translate(locale, key, options.dup) }].map { |v| I18n::MissingTranslation === v ? [v.class, v.locale, v.key] : v }
+    [catch(:exception) { backend.translate(locale, key, options.dup) }].map { |v| I18n::MissingTranslation === v ? [v.class, v.locale, v.key] : [v, (v.frozen? if String === v)] }
   rescue StandardError => e
     [e.class, e.message]
   end
