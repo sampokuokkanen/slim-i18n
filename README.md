@@ -42,8 +42,7 @@ override "i18n", with: "slim-i18n", in: "activesupport"
 ```
 
 Tested on CRuby and JRuby. The same code runs on [RuBEAM](https://github.com/sampokuokkanen/RuBEAM), where objects are values
-and each thread has its own memory: `t("shop.title")` takes 0.8 µs there, 5.5 with i18n (with fixes to RuBEAM that aren't in its
-`main` yet).
+and each thread has its own memory: `t("shop.title")` takes 0.8 µs there, 5.5 with i18n.
 
 ## Tests
 
