@@ -1,6 +1,7 @@
 require 'test_helper'
 # (before Action View, as in config/application.rb)
 require 'i18n/rails'
+require 'uri' # (Action View 7.2 uses it and doesn't require it)
 require 'action_view'
 
 # t in a view with I18n::ViewTexts, against Rails' own
