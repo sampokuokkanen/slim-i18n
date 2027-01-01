@@ -253,6 +253,28 @@ module I18n
     end
     alias :t :translate
 
+    # The text under a whole key, when there's nothing to fill in; otherwise nil, also if there is a
+    # translation: only +translate+ knows then. It takes no options, so it makes no objects.
+    #
+    #   I18n.text('shop.title')      # => 'Shops'
+    #   I18n.text('shop.title', :de) # => 'Läden'
+    #   I18n.text('shop.hello')      # => nil ('Hello %{name}' needs a name)
+    #   I18n.text('shop')            # => nil (not a text)
+    #   I18n.text('shop.none')       # => nil
+    #
+    #   I18n.text(key) || I18n.t(key) # the same as I18n.t(key)
+    #
+    # It raises no errors about the key or the locale, and calls neither +translate+ nor the exception handler.
+    def text(key, locale = nil)
+      config = self.config
+      locale ||= config.locale
+      return if locale == false || (config.enforce_available_locales && !config.available_locales_set.include?(locale))
+
+      backend = config.backend
+      text = backend.quick_translate(locale, key, EMPTY_HASH) if Backend::Simple === backend
+      text if String === text
+    end
+
     # Wrapper for <tt>translate</tt> that adds <tt>:raise => true</tt>. With
     # this option, if no translation is found, it will raise <tt>I18n::MissingTranslationData</tt>
     def translate!(key, **options)
