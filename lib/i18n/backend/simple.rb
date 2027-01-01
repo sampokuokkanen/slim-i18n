@@ -179,6 +179,8 @@ module I18n
 
       def initialize_copy(other)
         super
+        # (CRuby copies the finalizer: the other's contents would go with this one)
+        ObjectSpace.undefine_finalizer(self) if ObjectSpace.respond_to?(:undefine_finalizer)
         @held = Held.with(self, Held.add(Held[other.held].outdated))
       end
 

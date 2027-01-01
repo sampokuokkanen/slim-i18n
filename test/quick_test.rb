@@ -106,6 +106,19 @@ class I18nQuickTest < I18n::TestCase
     assert_equal ["1", "2", nil], [I18n.t(:a), copy.translate(:en, :a), copy.translate(:en, :b, default: nil)]
   end
 
+  test "a backend and its copies keep their translations when the others are gone" do
+    original = Plain.new
+    original.store_translations(:en, a: "1")
+    gone = ->(copied) { 50.times { original.public_send(copied).store_translations(:en, a: "2") } }
+    gone.(:dup)
+    gone.(:clone)
+    copies = 50.times.map { Plain.new.tap { |backend| backend.store_translations(:en, a: "3") }.dup }
+    GC.start
+    Plain.new # (what's gone is let go of when something new is held)
+    assert_equal "1", original.translate(:en, :a)
+    assert_equal ["3"], copies.map { |copy| copy.translate(:en, :a) }.uniq
+  end
+
   test "what a backend holds goes with it" do
     held = I18n::Held.instance_variable_get(:@contents)
     50.times { Plain.new.store_translations(:en, a: "a") }
