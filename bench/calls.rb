@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # What the common calls cost: ruby --yjit -Ilib bench/calls.rb (GEM=1.15.2 without -Ilib: the i18n gem); FALLBACKS=1
 gem "i18n", ENV["GEM"] if ENV["GEM"]
 require "i18n"

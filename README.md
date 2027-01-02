@@ -5,16 +5,16 @@ fallbacks, against i18n 1.15.2. The last column is with slim-i18n's own patch fo
 
 | | i18n | slim-i18n | slim-i18n with its Rails patch |
 |---|---:|---:|---:|
-| `t("shop.title")` | 2,210 ns, 16 objects | 687 ns, 3 objects | 362 ns, 1 object |
-| `t(".title")` | 2,405 ns, 17 objects | 800 ns, 4 objects | 455 ns, 2 objects |
-| `t(".bold_html")` | 2,986 ns, 20 objects | 1,261 ns, 7 objects | 556 ns, 3 objects |
-| with `%{name}` | 4,057 ns, 24 objects | 830 ns, 4 objects | 910 ns, 5 objects |
-| with `count:` | 4,095 ns, 23 objects | 860 ns, 5 objects | 957 ns, 6 objects |
-| with `default: [:other, "Name"]`, none found | 7,862 ns, 63 objects | 2,992 ns, 16 objects | 3,139 ns, 17 objects |
-| `l(time)` with names of days and months | 8,490 ns, 47 objects | 1,631 ns, 9 objects | 1,594 ns, 9 objects |
+| `t("shop.title")` | 2,161 ns, 16 objects | 615 ns, 3 objects | 309 ns, 1 object |
+| `t(".title")` | 2,315 ns, 17 objects | 711 ns, 4 objects | 404 ns, 2 objects |
+| `t(".bold_html")` | 2,918 ns, 20 objects | 1,150 ns, 7 objects | 525 ns, 3 objects |
+| with `%{name}` | 3,902 ns, 24 objects | 749 ns, 4 objects | 841 ns, 5 objects |
+| with `count:` | 3,928 ns, 23 objects | 796 ns, 5 objects | 896 ns, 6 objects |
+| with `default: [:other, "Name"]`, none found | 7,564 ns, 63 objects | 2,681 ns, 16 objects | 2,785 ns, 17 objects |
+| `l(time)` with names of days and months | 8,104 ns, 47 objects | 1,437 ns, 9 objects | 1,441 ns, 9 objects |
 
-(`bench/views.rb`: Action View 8.1, CRuby 4.1.0 with YJIT, M1 Pro, frozen string literals.) Without Rails, `I18n.t("shop.title")` takes
-312 ns, and 1,579 with i18n (`bench/calls.rb`).
+(`bench/views.rb`: Action View 8.1, CRuby 4.1.0 with YJIT, M1 Pro, frozen string literals.) Without Rails and without
+fallbacks, `I18n.t("shop.title")` takes about 240 ns, and about 1,000 with i18n (`bench/calls.rb`).
 
 Texts are split at their placeholders once, and kept under their whole keys. What that can't answer (procs, links, errors, your own
 backends) goes the way it does in i18n. It passes i18n's own tests for what it includes (but one: texts are frozen here), and one Rails
