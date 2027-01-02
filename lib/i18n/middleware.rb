@@ -11,7 +11,7 @@ module I18n
       @app.call(env)
     ensure
       Fiber[:i18n_config] = nil
-      Config::SHARED.fiber_locale = nil
+      Config::SHARED.kept_locale = nil
     end
 
   end

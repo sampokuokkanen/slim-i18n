@@ -377,14 +377,15 @@ module I18n
       else
         # (what was set, which can be nothing at all: the default can change meanwhile)
         current_config = Fiber[:i18n_config]
-        current_locale = current_config ? current_config.locale : Fiber[:i18n_locale]
+        own_locale = Config.own_locale?
+        current_locale = current_config.nil? && own_locale ? Fiber[:i18n_locale] : config.locale
         self.locale = tmp_locale
         begin
           yield
         ensure
           if current_config.nil?
             Fiber[:i18n_config] = nil
-            Config::SHARED.fiber_locale = current_locale
+            own_locale ? Config::SHARED.kept_locale = current_locale : Config::SHARED.locale = current_locale
           elsif current_config.frozen? || current_config.instance_of?(Config)
             self.config = current_config
           else

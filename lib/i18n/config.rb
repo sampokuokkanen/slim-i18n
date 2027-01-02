@@ -7,7 +7,19 @@ module I18n
     # The only configuration value that is not global and scoped to thread is :locale.
     # It defaults to the default_locale.
     def locale
-      defined?(@locale) && @locale != nil ? @locale : default_locale
+      # (false is a locale too: translations are off)
+      locale = kept_locale
+      locale.nil? ? default_locale : locale
+    end
+
+    # Where the locale is, nil if none was set: Shared has another place for it. Everything else goes
+    # through locale and locale=, which others redefine here (gettext_i18n_rails does).
+    def kept_locale # :nodoc:
+      @locale if defined?(@locale)
+    end
+
+    def kept_locale=(locale) # :nodoc:
+      @locale = locale
     end
 
     def with(**attrs)
@@ -29,7 +41,7 @@ module I18n
     # Sets the locale of this configuration.
     def locale=(locale)
       I18n.enforce_available_locales!(locale)
-      @locale = locale && locale.to_sym
+      self.kept_locale = locale && locale.to_sym
     end
 
     # Returns the current backend. Defaults to +Backend::Simple+.
@@ -193,29 +205,36 @@ module I18n
     # The configuration of every fiber that hasn't set another. It holds nothing itself: the locale
     # is a Symbol in the fiber's storage, so nobody can change another's.
     class Shared < Config
-      def locale
-        # (false is a locale too: translations are off)
-        locale = Fiber[:i18n_locale]
-        locale.nil? ? default_locale : locale
-      end
-
-      def locale=(locale)
-        I18n.enforce_available_locales!(locale)
-        self.fiber_locale = locale && locale.to_sym
-      end
+      def kept_locale = Fiber[:i18n_locale] # :nodoc:
 
       # (nil: as if none had been set)
-      def fiber_locale=(locale) # :nodoc:
+      def kept_locale=(locale) # :nodoc:
         Fiber[:i18n_locale] = locale
         I18n.locale_changed
       end
 
       # A copy is a configuration of its own
       def dup
-        Config.new.tap { |copy| copy.locale = Fiber[:i18n_locale] }
+        Config.new.tap { |copy| copy.kept_locale = kept_locale }
       end
     end
 
     SHARED = Shared.new
+
+    @own_locale = true
+
+    class << self
+      # Whether locale and locale= are those written here. If not, only they know where the locale is.
+      def own_locale? = @own_locale # :nodoc:
+
+      def prepend(*) = super.tap { @own_locale = false }
+
+      private
+
+      def method_added(name)
+        super
+        @own_locale = false if name == :locale || name == :locale=
+      end
+    end
   end
 end
