@@ -30,8 +30,8 @@ A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with th
   (+t("shop.title")) << "!"  # a copy, which can be changed
   ```
 
-  So is a `default:` that's given back, as a copy: your own String stays as it was. A text with values filled in (`%{name}`) is a new
-  String each time, and isn't frozen.
+  So are a text with values filled in (`%{name}`), the texts in an Array or a Hash, and a `default:` that `t` gives back, as a
+  copy: your own String stays as it was.
 - **The locale is a Symbol in the fiber's storage**, and the configuration around it is shared. A thread or fiber starts
   with the locale of the one that made it, and can't change another's.
 - **`I18n.locale_changed`** is called each time a fiber's locale or configuration has been set. It does nothing: a framework that keeps

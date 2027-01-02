@@ -44,6 +44,8 @@ module I18n
           end
           locale = locale.to_sym
           data = Utils.deep_symbolize_keys(data) unless options.fetch(:skip_symbolize_keys, false)
+          # (a YAML or JSON file's data is frozen throughout)
+          data = Utils.deep_freeze_texts(data) unless data.frozen?
           if (gathered = loading)
             self.loading = merged(gathered, locale => data)
           else

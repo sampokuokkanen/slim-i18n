@@ -219,7 +219,7 @@ module I18n
             filled << part
           end
         end
-        filled
+        filled.freeze
       end
     end
   end
