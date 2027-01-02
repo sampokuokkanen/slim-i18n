@@ -31,7 +31,7 @@ class I18nQuickTest < I18n::TestCase
 
   OPTIONS = [{}, { name: "Ann" }, { name: nil }, { name: :sym, other: 1 }, { name: ->(_) { "called" } }, { a: 1, b: "%{a}" }, { "a|b": 1 }, { count: 0 }, { count: 1 },
              { count: 2, name: "x" }, { count: 1.0 }, { count: nil }, { count: "1" }, { default: "D %{name}", name: "x" }, { default: :plain }, { default: [:missing, :plain] },
-             { default: [:missing, "S"] }, { default: [:missing, "S %{name}"], name: 1 }, { default: [:"deep.er", "S"], count: 2 }, { default: [:things, "S"], count: 2 }, { default: ["S", :plain] }, { default: [nil, :plain] }, { default: [] }, { default: :list }, { default: [:called, "S"] }, { default: "50%" }, { default: "S", fallback: false }, { default: :link, scope: :deep }, { default: [:er, "S"], scope: :deep }, { default: 5 }, { default: ->(*, **) { "p" } }, { raise: true }, { default: nil }, { default: "" }, { scope: :deep }, { scope: [:deep] }, { scope: "deep", name: "x" }, { scope: nil }, { scope: [] },
+             { default: [:missing, "S"] }, { default: [:missing, "S %{name}"], name: 1 }, { default: [:"deep.er", "S"], count: 2 }, { default: [:things, "S"], count: 2 }, { default: ["S", :plain] }, { default: [nil, :plain] }, { default: [] }, { default: :list }, { default: [:called, "S"] }, { default: "50%" }, { default: "S", fallback: false }, { default: :link, scope: :deep }, { default: [:er, "S"], scope: :deep }, { default: 5 }, { default: 5, count: 2, name: "x" }, { default: 5, fallback: false }, { default: [:missing, 5, "S"] }, { default: [:plain, 5] }, { default: -(2**60), scope: :deep }, { default: 5, deep_interpolation: true, name: "x" }, { default: 1.5 }, { default: false }, { default: ->(*, **) { "p" } }, { raise: true }, { default: nil }, { default: "" }, { scope: :deep }, { scope: [:deep] }, { scope: "deep", name: "x" }, { scope: nil }, { scope: [] },
              { separator: "|" }, { resolve: false }, { skip_interpolation: true, name: "x" }, { deep_interpolation: true, name: "x" },
              { fallback: false }, { fallback: true, name: "x" }, { format: :a }, { object: 1 }].freeze
 
@@ -90,6 +90,22 @@ class I18nQuickTest < I18n::TestCase
       assert_equal "mine", text
       assert_predicate text, :frozen?
       refute_predicate mine, :frozen?
+    end
+  end
+
+  # (Rails' views look each key up with an Integer as the default, and give the last default without a key)
+  test "a default that's an Integer, and one without a key, come from the kept texts" do
+    [Plain, WithFallbacks].each do |backend|
+      b = backend.new
+      b.store_translations(:en, plain: "Plain")
+      assert_equal [5, 5, "S", "Plain"], [[:missing, 5], [:missing, [:none, 5]], [nil, ["S"]], [nil, :plain]].map { |key, default| quick_answer(b, :en, key, { default: default }) }
+      assert_nil quick_answer(b, :en, nil, {})
+    end
+  end
+
+  test "no locale is an error, with a key, a default or neither" do
+    [[:plain, {}], [:plain, { default: "S" }], [nil, { default: "S" }], [nil, { default: 5 }]].each do |key, options|
+      assert_raises(I18n::InvalidLocale, [key, options].inspect) { Plain.new.translate(nil, key, options) }
     end
   end
 
