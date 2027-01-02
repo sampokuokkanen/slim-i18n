@@ -3,4 +3,5 @@
 /tmp/
 /vendor/
 Gemfile.lock
+*.gemfile.lock
 *.gem

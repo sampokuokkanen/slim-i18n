@@ -54,12 +54,42 @@ gem "slim-i18n"
 override "i18n", with: "slim-i18n", in: "activesupport"
 ```
 
+### `I18n.text`
+
+`I18n.text("shop.title")` gives a text that needs nothing filled in, by its whole key, and makes no objects, unless the text comes from
+a fallback. A second argument is the locale. It gives nil for everything else, also when there is a translation (one with `%{name}`, plural forms, a list, a missing key), and
+only `translate` knows then: `I18n.text(key) || I18n.t(key)` is the same as `I18n.t(key)`, unless something is put around `I18n.translate`.
+
+### Faster views in Rails
+
+Optional, in `config/application.rb` after Rails is required:
+
+```ruby
+require "i18n/rails"
+```
+
+`t("shop.title")` and `t(".title")` in a view then ask `I18n.text` first, and go Rails' own way when it has no answer. On CRuby 4.1.0 with
+YJIT and a frozen key, with fallbacks:
+
+| in a view | i18n | slim-i18n | with `i18n/rails` |
+|---|---:|---:|---:|
+| `t("shop.title")` | 2,624 ns, 16 objects | 818 ns, 3 objects | 449 ns, 1 object |
+| `t(".title")` | 2,860 ns, 17 objects | 991 ns, 4 objects | 598 ns, 2 objects |
+| `t(".bold_html")` | 3,259 ns, 19 objects | 1,362 ns, 6 objects | 672 ns, 3 objects |
+| with `%{name}` | 4,860 ns, 24 objects | 1,004 ns, 4 objects | 1,120 ns, 5 objects |
+
+Calls with options cost a little more. What's put around `I18n.translate`, to log the keys that are used for example, doesn't see the
+texts found this way: leave the patch out if you need that. It leaves itself out when an
+app or a gem has changed the `t` or `translate` of `ActionView::Helpers::TranslationHelper` itself by the time Action View loads; one in
+your own helpers is called as before. Tested with Rails 7.0 to 8.1.
+
 Tested on CRuby and JRuby. The same code runs on [RuBEAM](https://github.com/sampokuokkanen/RuBEAM), where objects are values
 and each thread has its own memory: `t("shop.title")` takes 0.8 µs there, 5.5 with i18n.
 
 ## Tests
 
-`bundle exec rake test`. They're i18n's, and need minitest only.
+`bundle exec rake test`. They're i18n's, and need minitest only. Those of `i18n/rails` need Action View:
+`BUNDLE_GEMFILE=gemfiles/rails.gemfile bundle exec rake test:rails`.
 
 ## Licence
 

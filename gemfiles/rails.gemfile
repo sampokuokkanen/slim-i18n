@@ -1,0 +1,6 @@
+source "https://rubygems.org"
+
+# (i18n comes with it, but lib is in front of it)
+gem "actionview", "~> #{ENV.fetch("RAILS", "8.1")}.0"
+gem "minitest", "~> 5.0"
+gem "rake"
