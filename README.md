@@ -73,8 +73,8 @@ I18n.text(key) || I18n.t(key) # for any key
   I18n.backend.store_translations(:en, shop: { title: "Stores" })
   ```
 
-- **`l` doesn't call `I18n.translate`** for its formats and the names of days and months, unless they need it (a Proc, a missing one). What's
-  put around `translate`, to log the keys that are used for example, doesn't see them.
+- **`l` usually doesn't call `I18n.translate`** for its formats and the names of days and months, only when they need it (a Proc, a missing
+  one, options given to `l`). What's put around `translate`, to log the keys that are used for example, doesn't see the others.
 - **`I18n.locale_changed`** is called when a fiber's locale has been set, for a framework to define.
 - **Fixes that are open pull requests of i18n**, in their authors' names: 754, 755, 768, 769, 770, 771, 773, 774 and 775.
 

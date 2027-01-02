@@ -299,8 +299,8 @@ module I18n
         NAME_KEYS = { 'a' => :"date.abbr_day_names", 'A' => :"date.day_names", 'b' => :"date.abbr_month_names", 'B' => :"date.month_names" }.freeze
         # A name in a format: its key (nil for am and pm), the method that gives its place in the list,
         # and the one that changes its case
-        Name = Data.define(:key, :place, :letters)
-        private_constant :NAMES, :NAME_KEYS, :Name
+        FormatName = Data.define(:key, :place, :letters)
+        private_constant :NAMES, :NAME_KEYS, :FormatName
 
         def translate_localization_format(locale, object, format, options)
           format = format.to_s
@@ -314,14 +314,14 @@ module I18n
           e.message
         end
 
-        # "%a, %d" is ["", the Name of %a, ", %d"]
+        # "%a, %d" is ["", the FormatName of %a, ", %d"]
         def format_parts(format)
           format.split(NAMES, -1).each_with_index.map do |part, i|
             kind = part[-1]
             next part.freeze if i.even? || kind == '%'
 
             letters = kind == 'P' ? :downcase : (:upcase if kind == 'p' || part[1] == '^')
-            Name.new(key: NAME_KEYS[kind], place: kind.casecmp?('a') ? :wday : :mon, letters: letters)
+            FormatName.new(key: NAME_KEYS[kind], place: kind.casecmp?('a') ? :wday : :mon, letters: letters)
           end.freeze
         end
 
