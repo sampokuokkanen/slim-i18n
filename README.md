@@ -5,13 +5,13 @@ fallbacks, against i18n 1.15.2:
 
 | | i18n | slim-i18n | with `i18n/rails` |
 |---|---:|---:|---:|
-| `t("shop.title")` | 2,138 ns, 16 objects | 652 ns, 3 objects | 349 ns, 1 object |
-| `t(".title")` | 2,284 ns, 17 objects | 751 ns, 4 objects | 439 ns, 2 objects |
-| `t(".bold_html")` | 2,924 ns, 20 objects | 1,187 ns, 7 objects | 553 ns, 3 objects |
-| with `%{name}` | 3,921 ns, 24 objects | 773 ns, 4 objects | 869 ns, 5 objects |
-| with `count:` | 3,927 ns, 23 objects | 840 ns, 5 objects | 925 ns, 6 objects |
-| with `default: [:other, "Name"]`, none found | 7,704 ns, 63 objects | 10,375 ns, 70 objects | 10,461 ns, 71 objects |
-| `l(time)` with names of days and months | 8,027 ns, 47 objects | 3,602 ns, 27 objects | 3,631 ns, 27 objects |
+| `t("shop.title")` | 2,195 ns, 16 objects | 664 ns, 3 objects | 360 ns, 1 object |
+| `t(".title")` | 2,367 ns, 17 objects | 774 ns, 4 objects | 449 ns, 2 objects |
+| `t(".bold_html")` | 2,959 ns, 20 objects | 1,235 ns, 7 objects | 570 ns, 3 objects |
+| with `%{name}` | 3,983 ns, 24 objects | 807 ns, 4 objects | 912 ns, 5 objects |
+| with `count:` | 4,115 ns, 23 objects | 860 ns, 5 objects | 956 ns, 6 objects |
+| with `default: [:other, "Name"]`, none found | 7,749 ns, 63 objects | 2,942 ns, 16 objects | 3,042 ns, 17 objects |
+| `l(time)` with names of days and months | 8,194 ns, 47 objects | 3,781 ns, 27 objects | 3,741 ns, 27 objects |
 
 (`bench/views.rb`: Action View 8.1, CRuby 4.1.0 with YJIT, M1 Pro, frozen string literals.) Without Rails, `I18n.t("shop.title")` takes
 312 ns, and 1,579 with i18n (`bench/calls.rb`).
