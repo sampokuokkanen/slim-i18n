@@ -13,8 +13,8 @@ fallbacks, against i18n 1.15.2. The last column is with slim-i18n's own patch fo
 | with `default: [:other, "Name"]`, none found | 7,564 ns, 63 objects | 2,681 ns, 16 objects | 2,785 ns, 17 objects |
 | `l(time)` with names of days and months | 8,104 ns, 47 objects | 1,437 ns, 9 objects | 1,441 ns, 9 objects |
 
-(`bench/views.rb`: Action View 8.1, CRuby 4.1.0 with YJIT, M1 Pro, frozen string literals.) Without Rails, `I18n.t("shop.title")` takes
-255 ns, and 1,597 with i18n (`bench/calls.rb`).
+(`bench/views.rb`: Action View 8.1, CRuby 4.1.0 with YJIT, M1 Pro, frozen string literals.) Without Rails and without
+fallbacks, `I18n.t("shop.title")` takes about 240 ns, and about 1,000 with i18n (`bench/calls.rb`).
 
 Texts are split at their placeholders once, and kept under their whole keys. What that can't answer (procs, links, errors, your own
 backends) goes the way it does in i18n. It passes i18n's own tests for what it includes (but one: texts are frozen here), and one Rails
