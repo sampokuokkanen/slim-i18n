@@ -31,6 +31,16 @@ module I18n
         end
       end
 
+      # The texts in it frozen: each that isn't is a copy, so the caller's own stays as it was
+      def deep_freeze_texts(value)
+        case value
+        when String then value.frozen? ? value : value.dup.freeze
+        when Hash then value.transform_values { |v| deep_freeze_texts(v) }
+        when Array then value.map { |v| deep_freeze_texts(v) }
+        else value
+        end
+      end
+
       def deep_symbolize_keys(hash)
         hash.each_with_object({}) do |(key, value), result|
           result[key.respond_to?(:to_sym) ? key.to_sym : key] = deep_symbolize_keys_in_object(value)

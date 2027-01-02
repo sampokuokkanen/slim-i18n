@@ -63,6 +63,8 @@ module I18n
           else
             interpolate(locale, entry, values)
           end
+          # (the String is new, or the one that was frozen above)
+          entry = entry.is_a?(String) ? entry.freeze : Utils.deep_freeze_texts(entry)
         elsif entry.is_a?(String) && entry =~ I18n.reserved_keys_pattern
           raise ReservedInterpolationKey.new($1.to_sym, entry)
         end

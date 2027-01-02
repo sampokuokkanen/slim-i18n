@@ -44,6 +44,8 @@ module I18n
           end
           locale = locale.to_sym
           data = Utils.deep_symbolize_keys(data) unless options.fetch(:skip_symbolize_keys, false)
+          # (a YAML or JSON file's data is frozen throughout)
+          data = Utils.deep_freeze_texts(data) unless data.frozen?
           if (gathered = loading)
             self.loading = merged(gathered, locale => data)
           else
@@ -179,6 +181,8 @@ module I18n
 
       def initialize_copy(other)
         super
+        # (CRuby copies the finalizer: the other's contents would go with this one)
+        ObjectSpace.undefine_finalizer(self) if ObjectSpace.respond_to?(:undefine_finalizer)
         @held = Held.with(self, Held.add(Held[other.held].outdated))
       end
 
