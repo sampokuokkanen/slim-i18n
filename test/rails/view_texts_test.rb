@@ -3,6 +3,7 @@ require 'test_helper'
 require 'i18n/rails'
 require 'uri' # (Action View 7.2 uses it and doesn't require it)
 require 'action_view'
+I18n::Backend::Simple.include(I18n::Backend::Fallbacks) if ENV["FALLBACKS"]
 
 # t in a view with I18n::ViewTexts, against Rails' own
 class I18nViewTextsTest < I18n::TestCase
@@ -21,6 +22,7 @@ class I18nViewTextsTest < I18n::TestCase
     @view.instance_variable_set(:@virtual_path, "shop")
     store_translations(:en, TEXTS)
     store_translations(:de, shop: { title: "Läden" })
+    I18n.fallbacks = [:en] if ENV["FALLBACKS"]
   end
 
   test "the helper of Rails is behind it" do
@@ -28,10 +30,38 @@ class I18nViewTextsTest < I18n::TestCase
   end
 
   test "the same answers as Rails' own" do
-    KEYS.product(OPTIONS, [nil, ->(text, key) { [text, key] }]) do |key, options, block|
-      expected = answer { RAILS_OWN.bind_call(@view, key, **options, &block) }
-      assert_equal expected, answer { @view.translate(key, **options, &block) }, [key, options, block].inspect
-      assert_equal expected, answer { @view.t(key, **options, &block) }, [key, options, block].inspect
+    # (a ViewComponent's path starts with a slash)
+    ["shop", "/shop", "shop/_things", nil].product([:en, :de]) do |path, locale|
+      @view.instance_variable_set(:@virtual_path, path)
+      I18n.with_locale(locale) { compare([path, locale]) }
+    end
+  end
+
+  # (in processes of their own: what's included in Simple, and a changed helper, stay there)
+  test "the same answers with fallbacks" do
+    skip if ENV["FALLBACKS"]
+    out = ruby({ "FALLBACKS" => "1" }, __FILE__)
+    assert_predicate $?, :success?, out
+  end
+
+  test "a helper that an app has changed is left as it is" do
+    %w[translate t].each do |name|
+      out = ruby({}, "-e", <<~RUBY)
+        require "i18n"
+        require "active_support"
+        ActiveSupport.on_load(:action_view) do
+          ActionView::Helpers::TranslationHelper.class_eval do
+            alias_method :plain, :#{name}
+            def #{name}(key, **options) = "[\#{plain(key, **options)}]"
+          end
+        end
+        require "i18n/rails"
+        require "uri"
+        require "action_view"
+        I18n.backend.store_translations(:en, title: "Shops")
+        print ActionView::Base.with_empty_template_cache.empty.#{name}("title")
+      RUBY
+      assert_equal "[Shops]", out
     end
   end
 
@@ -48,6 +78,16 @@ class I18nViewTextsTest < I18n::TestCase
   end
 
   private
+
+  def ruby(env, *args) = IO.popen([env, RbConfig.ruby, "-W0", *$LOAD_PATH.map { |path| "-I#{path}" }, *args, err: [:child, :out]], &:read)
+
+  def compare(where)
+    KEYS.product(OPTIONS, [nil, ->(text, key) { [text, key] }]) do |key, options, block|
+      expected = answer { RAILS_OWN.bind_call(@view, key, **options, &block) }
+      assert_equal expected, answer { @view.translate(key, **options, &block) }, [where, key, options, block].inspect
+      assert_equal expected, answer { @view.t(key, **options, &block) }, [where, key, options, block].inspect
+    end
+  end
 
   def answer
     described(yield)

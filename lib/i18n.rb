@@ -254,7 +254,7 @@ module I18n
     alias :t :translate
 
     # The text under a whole key, when there's nothing to fill in; otherwise nil, also if there is a
-    # translation: only +translate+ knows then. It takes no options, so it makes no objects.
+    # translation: only +translate+ knows then. It takes no options, and makes no objects unless the text comes from a fallback.
     #
     #   I18n.text('shop.title')      # => 'Shops'
     #   I18n.text('shop.title', :de) # => 'Läden'
@@ -262,7 +262,7 @@ module I18n
     #   I18n.text('shop')            # => nil (not a text)
     #   I18n.text('shop.none')       # => nil
     #
-    #   I18n.text(key) || I18n.t(key) # the same as I18n.t(key)
+    #   I18n.text(key) || I18n.t(key) # the same as I18n.t(key), unless something is put around +translate+
     #
     # It raises no errors about the key or the locale, and calls neither +translate+ nor the exception handler.
     def text(key, locale = nil)

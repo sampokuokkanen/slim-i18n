@@ -15,14 +15,23 @@ module I18n
 
     def translate(key, **options, &block)
       if options.empty? && !block && (String === key || Symbol === key)
-        key = scope_key_by_partial(key)
-        text = I18n.text(key)
-        return HTML.match?(key) ? text.html_safe : text if text
+        # (super takes the key as it was given: it puts the scope in front itself)
+        whole = scope_key_by_partial(key)
+        text = I18n.text(whole)
+        return HTML.match?(whole) ? text.html_safe : text if text
       end
       super
     end
     alias t translate
+
+    # An app or a gem may have changed the helper's own methods. They would be behind this one, and not be asked.
+    def self.put_before(helper)
+      rails_own = %i[translate t].all? do |name|
+        helper.instance_method(name).source_location&.first&.end_with?("action_view/helpers/translation_helper.rb")
+      end
+      helper.prepend(self) if rails_own
+    end
   end
 end
 
-ActiveSupport.on_load(:action_view) { ActionView::Helpers::TranslationHelper.prepend(I18n::ViewTexts) }
+ActiveSupport.on_load(:action_view) { I18n::ViewTexts.put_before(ActionView::Helpers::TranslationHelper) }
