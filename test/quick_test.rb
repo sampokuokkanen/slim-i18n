@@ -56,6 +56,48 @@ class I18nQuickTest < I18n::TestCase
     end
   end
 
+  DATES = {
+    en: {
+      date: { formats: { default: "%Y-%m-%d", long: "%A, %B %d", odd: "%^a %%a %^B%%", named: "%b %{x}", called: ->(date, **) { "%b #{date.year}" }, linked: :"date.formats.long", number: 5, scoped: "%d" },
+              day_names: %w[Sunday Monday Tuesday Wednesday Thursday Friday Saturday], abbr_day_names: %w[Sun Mon Tue Wed Thu Fri Sat],
+              month_names: [nil, "January", "February"], abbr_month_names: [nil, "Jan", "Feb"] },
+      time: { formats: { default: "%a, %d %b %Y", short: "%H:%M", half: "%I %p %P %^p %^P", only_en: "%B" }, am: "am", pm: "Pm" },
+      mine: { date: { formats: { default: "mine %b" } } }
+    },
+    de: { date: { formats: { default: "%d. %B" }, month_names: [nil, "Januar", :other], abbr_month_names: ->(*, format:, **) { [nil, format, "Feb."] } },
+          time: { formats: { default: "%d. %b %P" }, am: ->(*, **) { "Vorm" } } }
+  }.freeze
+
+  [Plain, WithFallbacks].each do |backend|
+    test "#{backend}: the same dates as the general code" do
+      quick, general = backend.new, backend.new
+      def general.lookup(...) = super
+      [quick, general].each { |b| DATES.each { |locale, texts| b.store_translations(locale, texts) } }
+      objects = [Time.utc(2026, 1, 2, 3), Time.utc(2026, 2, 7, 15), Date.new(2026, 1, 4), DateTime.new(2026, 2, 1, 12), Time.utc(2026, 3, 1), nil, 1]
+      formats = [nil, :default, :long, :odd, :named, :called, :linked, :number, :scoped, :short, :half, :only_en, :missing, "%a %b", "%A %^a %B %^b", "%p %P", "%%p", "%d", "", "%Y %e"]
+      options = [{}, { x: 1 }, { scope: :mine }, { default: "%d" }, { fallback: false }, { count: 1 }, { separator: "|" }]
+
+      [:en, :de, :fr, "de"].product(objects, formats, options) do |locale, object, format, given|
+        expected, got = [general, quick].map do |b|
+          I18n.backend = b
+          I18n.l(object, locale: locale, format: format, **given)
+        rescue StandardError => e
+          [e.class, e.message]
+        end
+        assert_equal expected, got, [locale, object, format, given].inspect
+      end
+    end
+  end
+
+  test "a date's format and names come without I18n.translate" do
+    I18n.backend = Plain.new
+    DATES.each { |locale, texts| I18n.backend.store_translations(locale, texts) }
+    I18n.expects(:translate).never
+    I18n.expects(:t).never
+    assert_equal ["Fri, 02 Jan 2026", "Friday, January 02", "03 AM am AM am"],
+                 [I18n.l(Time.utc(2026, 1, 2)), I18n.l(Date.new(2026, 1, 2), format: :long), I18n.l(Time.utc(2026, 1, 2, 3), format: :half)]
+  end
+
   test "a text is frozen and always the same one; with values filled in it's a new String, frozen too" do
     I18n.backend.store_translations(:en, a: "a", b: "%{x}b", c: { one: +"one", other: "%{count}" })
     assert_raises(FrozenError) { I18n.t(:a) << "!" }

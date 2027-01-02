@@ -88,10 +88,12 @@ module I18n
         raise ArgumentError, "Object must be a Date, DateTime or Time object. #{object.inspect} given." unless object.respond_to?(:strftime)
 
         if Symbol === format
-          key  = format
+          name = format
           type = object.respond_to?(:sec) ? 'time' : 'date'
-          options = options.merge(:raise => true, :object => object, :locale => locale)
-          format  = I18n.t(:"#{type}.formats.#{key}", **options)
+          key = Held.kept(type, name) { :"#{type}.formats.#{name}" }
+          # (an option can be for the lookup, or a value for the format)
+          format = kept_text(key, locale) if options.empty?
+          format = I18n.t(key, **options, raise: true, object: object, locale: locale) unless String === format
         end
 
         format = translate_localization_format(locale, object, format, options)
@@ -292,44 +294,59 @@ module I18n
           end
         end
 
-        # A format, split at the names that aren't strftime's to write: "%a, %d" is ["", "%a", ", %d"].
-        # (%% as well: "%%a" is an escaped %, and no name)
+        # The names in a format that aren't strftime's to write, and %% ("%%a" is an escaped %, and no name)
         NAMES = /(%%|%\^?[aAbBpP])/
-        private_constant :NAMES
+        NAME_KEYS = { 'a' => :"date.abbr_day_names", 'A' => :"date.day_names", 'b' => :"date.abbr_month_names", 'B' => :"date.month_names" }.freeze
+        # A name in a format: its key (nil for am and pm), the method that gives its place in the list,
+        # and the one that changes its case
+        FormatName = Data.define(:key, :place, :letters)
+        private_constant :NAMES, :NAME_KEYS, :FormatName
 
         def translate_localization_format(locale, object, format, options)
           format = format.to_s
-          parts = Held.kept(:formats, format) { format.split(NAMES, -1).each(&:freeze).freeze }
+          parts = Held.kept(:formats, format) { format_parts(format) }
           return format if parts.size < 2
 
-          parts.each_with_index.with_object(+'') do |(part, i), written|
-            written << (i.odd? ? localized_name(locale, object, part, format) : part)
-          end
+          written = +''
+          parts.each { |part| written << (String === part ? part : localized_name(locale, object, part, format)) }
+          written
         rescue MissingTranslationData => e
           e.message
         end
 
-        def localized_name(locale, object, code, format)
-          kind = code[-1]
-          return code if kind == '%'
+        # "%a, %d" is ["", the FormatName of %a, ", %d"]
+        def format_parts(format)
+          format.split(NAMES, -1).each_with_index.map do |part, i|
+            kind = part[-1]
+            next part.freeze if i.even? || kind == '%'
 
-          name = case kind
-          when 'a' then name_of(:"date.abbr_day_names", locale, format)[object.wday]
-          when 'A' then name_of(:"date.day_names", locale, format)[object.wday]
-          when 'b' then name_of(:"date.abbr_month_names", locale, format)[object.mon]
-          when 'B' then name_of(:"date.month_names", locale, format)[object.mon]
+            letters = kind == 'P' ? :downcase : (:upcase if kind == 'p' || part[1] == '^')
+            FormatName.new(key: NAME_KEYS[kind], place: kind.casecmp?('a') ? :wday : :mon, letters: letters)
+          end.freeze
+        end
+
+        def localized_name(locale, object, name, format)
+          text = if name.key
+            name_of(name.key, locale, format)[name.place == :wday ? object.wday : object.mon]
           else
             name_of((object.respond_to?(:hour) ? object.hour : 0) < 12 ? :"time.am" : :"time.pm", locale, format)
           end
-          case
-          when kind == 'P' then name.downcase
-          when kind == 'p' || code[1] == '^' then name.upcase
-          else name.to_s
+
+          case name.letters
+          when :downcase then text.downcase
+          when :upcase then text.upcase
+          else text.to_s
           end
         end
 
         def name_of(key, locale, format)
-          I18n.translate(key, raise: true, locale: locale, format: format)
+          kept_text(key, locale) || I18n.translate(key, raise: true, locale: locale, format: format)
+        end
+
+        # A text or a list that needs nothing filled in, without I18n.translate; nil when only that knows
+        def kept_text(key, locale)
+          backend = I18n.config.backend
+          backend.quick_translate(locale, key, EMPTY_HASH) if Simple === backend
         end
 
         def pluralization_key(entry, count)
