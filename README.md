@@ -1,9 +1,9 @@
 # slim-i18n
 
 A faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with the same API for what applications use. In a Rails view, with
-fallbacks, against i18n 1.15.2:
+fallbacks, against i18n 1.15.2. The last column is with slim-i18n's own patch for Rails, which is [optional](#the-patch-for-rails):
 
-| | i18n | slim-i18n | with `i18n/rails` |
+| | i18n | slim-i18n | slim-i18n with its Rails patch |
 |---|---:|---:|---:|
 | `t("shop.title")` | 2,195 ns, 16 objects | 664 ns, 3 objects | 360 ns, 1 object |
 | `t(".title")` | 2,367 ns, 17 objects | 774 ns, 4 objects | 449 ns, 2 objects |
@@ -32,14 +32,16 @@ override "i18n", with: "slim-i18n", in: "rails-i18n" # if you have it
 
 If `Gemfile.lock` still has a version of `i18n` itself, such as `i18n (1.15.2)`, another gem needs a line too.
 
-For the last column of the table, in `config/application.rb` after Rails is required:
+### The patch for Rails
+
+It's part of slim-i18n, not of i18n or Rails, and is off until you ask for it, in `config/application.rb` after Rails is required:
 
 ```ruby
 require "i18n/rails"
 ```
 
-`t` in a view then asks `I18n.text` first. Leave it out if something is put around `I18n.translate`, to log the keys that are used for
-example: it doesn't see these texts. Tested with Rails 7.0 to 8.1.
+It goes in front of `t` in Rails' views, which then asks `I18n.text` first. Leave it out if something is put around `I18n.translate`, to
+log the keys that are used for example: it doesn't see these texts. Tested with Rails 7.0 to 8.1.
 
 ## `I18n.text`
 
@@ -76,7 +78,7 @@ I18n.text(key) || I18n.t(key) # for any key
 
 ## Tests
 
-`bundle exec rake test`, and for `i18n/rails`: `BUNDLE_GEMFILE=gemfiles/rails.gemfile bundle exec rake test:rails`.
+`bundle exec rake test`, and for the Rails patch: `BUNDLE_GEMFILE=gemfiles/rails.gemfile bundle exec rake test:rails`.
 
 It also runs on [RuBEAM](https://github.com/sampokuokkanen/RuBEAM).
 
