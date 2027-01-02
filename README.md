@@ -3,7 +3,7 @@
 A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with the same API for what applications use.
 `I18n.t`, `I18n.l`, your locale files and Rails' helpers work as they did; `t("shop.title")` takes a fifth of the time.
 
-**Early days.** It passes i18n's own tests for what it includes (but one: texts are frozen here), and Rails' tests about texts. One Rails
+It passes i18n's own tests for what it includes (but one: texts are frozen here), and Rails' tests about texts. One Rails
 application runs on it in production, in six languages, since January 2027.
 
 ## Installing
