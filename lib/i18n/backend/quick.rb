@@ -146,7 +146,7 @@ module I18n
         end
 
         case found
-        when String then +found
+        when String then found.frozen? ? found : found.dup.freeze # (a default can be the caller's own)
         when Array then fill(found, options)
         when List
           found.entries if options.all? { |name, _| RESERVED_KEYS.include?(name) }
@@ -219,7 +219,7 @@ module I18n
             filled << part
           end
         end
-        filled
+        filled.freeze
       end
     end
   end

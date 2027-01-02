@@ -56,14 +56,41 @@ class I18nQuickTest < I18n::TestCase
     end
   end
 
-  test "a text can be changed by who gets it" do
-    I18n.backend.store_translations(:en, a: "a", b: "%{x}b")
+  test "a text is frozen and always the same one; with values filled in it's a new String, frozen too" do
+    I18n.backend.store_translations(:en, a: "a", b: "%{x}b", c: { one: +"one", other: "%{count}" })
+    assert_raises(FrozenError) { I18n.t(:a) << "!" }
+    assert_same I18n.t(:a), I18n.t(:a) if RUBY_ENGINE == "ruby"
+    assert_predicate I18n.t(:c, count: 1), :frozen?
     2.times do
-      I18n.t(:a) << "!"
-      I18n.t(:b, x: 1) << "!"
+      (+I18n.t(:a)) << "!"
+      [I18n.t(:b, x: 1), I18n.t(:c, count: 2)].each do |text|
+        assert_raises(FrozenError) { text << "!" }
+        (+text) << "!"
+      end
     end
-    assert_equal "a", I18n.t(:a)
-    assert_equal "1b", I18n.t(:b, x: 1)
+    assert_equal %w[a 1b 2], [I18n.t(:a), I18n.t(:b, x: 1), I18n.t(:c, count: 2)]
+  end
+
+  test "the texts in an Array or a Hash are frozen, and the caller's own aren't" do
+    data = { list: [+"a", [+"%{x}"]], tree: { one: +"c", more: { "two" => +"d" } } }
+    I18n.backend.store_translations(:en, data)
+    texts = [I18n.t(:list), I18n.t(:list, x: 1), I18n.t(:tree), I18n.t("tree.more")]
+    assert(strings(I18n.t(:tree, x: 1, deep_interpolation: true)).all?(&:frozen?))
+    assert_equal [["a", ["%{x}"]], ["a", ["1"]], { one: "c", more: { two: "d" } }, { two: "d" }], texts
+    found = texts.flat_map { |text| strings(text) }
+    assert_equal 7, found.size
+    assert(found.all?(&:frozen?), found.reject(&:frozen?).inspect)
+    assert(strings(data).none?(&:frozen?))
+  end
+
+  test "a default is frozen, and the caller's own String isn't" do
+    [{}, { separator: "|" }].each do |options|
+      mine = +"mine"
+      text = I18n.t(:missing, default: mine, **options)
+      assert_equal "mine", text
+      assert_predicate text, :frozen?
+      refute_predicate mine, :frozen?
+    end
   end
 
   test "a store, a reload, a separator and new methods are noticed" do
@@ -146,9 +173,17 @@ class I18nQuickTest < I18n::TestCase
     nil # (raised by the same method as in the general code)
   end
 
+  def strings(value)
+    case value
+    when String then [value]
+    when Hash then value.values.flat_map { |v| strings(v) }
+    when Array then value.flat_map { |v| strings(v) }
+    end
+  end
+
   def answer(backend, locale, key, options)
     I18n.backend = backend
-    [catch(:exception) { backend.translate(locale, key, options.dup) }].map { |v| I18n::MissingTranslation === v ? [v.class, v.locale, v.key] : v }
+    [catch(:exception) { backend.translate(locale, key, options.dup) }].map { |v| I18n::MissingTranslation === v ? [v.class, v.locale, v.key] : [v, (v.frozen? if String === v)] }
   rescue StandardError => e
     [e.class, e.message]
   end

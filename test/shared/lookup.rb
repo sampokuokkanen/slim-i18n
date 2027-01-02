@@ -65,8 +65,8 @@ module I18n
         assert_nothing_raised { I18n.t(:bar, :locale => nil) }
       end
 
-      test "lookup: a resulting String is not frozen" do
-        assert !I18n.t(:string).frozen?
+      test "lookup: a resulting String is frozen (in i18n it is not)" do
+        assert_predicate I18n.t(:string), :frozen?
       end
 
       test "lookup: a resulting Array is not frozen" do

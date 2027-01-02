@@ -46,8 +46,9 @@ module I18n
           end
         end
 
-        entry = entry.dup if entry.is_a?(String)
         entry = pluralize(locale, entry, count) if count
+        # (frozen, as a literal is: the text that's kept, or a copy of somebody's own String)
+        entry = entry.dup.freeze if entry.is_a?(String) && !entry.frozen?
 
         if entry.nil? && !subtrees?
           throw(:exception, I18n::MissingTranslation.new(locale, key, options))
@@ -62,6 +63,8 @@ module I18n
           else
             interpolate(locale, entry, values)
           end
+          # (the String is new, or the one that was frozen above)
+          entry = entry.is_a?(String) ? entry.freeze : Utils.deep_freeze_texts(entry)
         elsif entry.is_a?(String) && entry =~ I18n.reserved_keys_pattern
           raise ReservedInterpolationKey.new($1.to_sym, entry)
         end
