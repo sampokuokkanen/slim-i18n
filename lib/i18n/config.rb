@@ -4,6 +4,10 @@ require 'set'
 
 module I18n
   class Config
+    # There from the start, and read with ||. For ||= Ruby checks each time that the variable exists, and
+    # these are read for every text.
+    @@backend = @@default_locale = @@available_locales_set = nil
+
     # The only configuration value that is not global and scoped to thread is :locale.
     # It defaults to the default_locale.
     def locale
@@ -46,7 +50,7 @@ module I18n
 
     # Returns the current backend. Defaults to +Backend::Simple+.
     def backend
-      @@backend ||= Backend::Simple.new
+      @@backend || (@@backend = Backend::Simple.new)
     end
 
     # Sets the current backend. Used to set a custom backend.
@@ -56,7 +60,7 @@ module I18n
 
     # Returns the current default locale. Defaults to :'en'
     def default_locale
-      @@default_locale ||= :en
+      @@default_locale || (@@default_locale = :en)
     end
 
     # Sets the current default locale. Used to set a custom default locale.
@@ -76,9 +80,9 @@ module I18n
     # Caches the available locales list as both strings and symbols in a Set, so
     # that we can have faster lookups to do the available locales enforce check.
     def available_locales_set #:nodoc:
-      @@available_locales_set ||= available_locales.inject(Set.new) do |set, locale|
+      @@available_locales_set || (@@available_locales_set = available_locales.each_with_object(Set.new) do |locale, set|
         set << locale.to_s << locale.to_sym
-      end
+      end)
     end
 
     # Sets the available locales.

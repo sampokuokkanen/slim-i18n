@@ -15,8 +15,9 @@ module I18n
   class << self
     # Returns the current fallbacks implementation. Defaults to +I18n::Locale::Fallbacks+.
     def fallbacks
-      @@fallbacks ||= I18n::Locale::Fallbacks.new
-      Fiber[:i18n_fallbacks] || @@fallbacks
+      # (||, as in Config)
+      shared = @@fallbacks || (@@fallbacks = I18n::Locale::Fallbacks.new)
+      Fiber[:i18n_fallbacks] || shared
     end
 
     # Sets the current fallbacks implementation. Use this to set a different fallbacks implementation.
