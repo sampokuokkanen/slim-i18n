@@ -5,13 +5,13 @@ fallbacks, against i18n 1.15.2. The last column is with slim-i18n's own patch fo
 
 | | i18n | slim-i18n | slim-i18n with its Rails patch |
 |---|---:|---:|---:|
-| `t("shop.title")` | 2,195 ns, 16 objects | 664 ns, 3 objects | 360 ns, 1 object |
-| `t(".title")` | 2,367 ns, 17 objects | 774 ns, 4 objects | 449 ns, 2 objects |
-| `t(".bold_html")` | 2,959 ns, 20 objects | 1,235 ns, 7 objects | 570 ns, 3 objects |
-| with `%{name}` | 3,983 ns, 24 objects | 807 ns, 4 objects | 912 ns, 5 objects |
-| with `count:` | 4,115 ns, 23 objects | 860 ns, 5 objects | 956 ns, 6 objects |
-| with `default: [:other, "Name"]`, none found | 7,749 ns, 63 objects | 2,942 ns, 16 objects | 3,042 ns, 17 objects |
-| `l(time)` with names of days and months | 8,194 ns, 47 objects | 3,781 ns, 27 objects | 3,741 ns, 27 objects |
+| `t("shop.title")` | 2,210 ns, 16 objects | 687 ns, 3 objects | 362 ns, 1 object |
+| `t(".title")` | 2,405 ns, 17 objects | 800 ns, 4 objects | 455 ns, 2 objects |
+| `t(".bold_html")` | 2,986 ns, 20 objects | 1,261 ns, 7 objects | 556 ns, 3 objects |
+| with `%{name}` | 4,057 ns, 24 objects | 830 ns, 4 objects | 910 ns, 5 objects |
+| with `count:` | 4,095 ns, 23 objects | 860 ns, 5 objects | 957 ns, 6 objects |
+| with `default: [:other, "Name"]`, none found | 7,862 ns, 63 objects | 2,992 ns, 16 objects | 3,139 ns, 17 objects |
+| `l(time)` with names of days and months | 8,490 ns, 47 objects | 1,631 ns, 9 objects | 1,594 ns, 9 objects |
 
 (`bench/views.rb`: Action View 8.1, CRuby 4.1.0 with YJIT, M1 Pro, frozen string literals.) Without Rails, `I18n.t("shop.title")` takes
 312 ns, and 1,579 with i18n (`bench/calls.rb`).
@@ -73,6 +73,8 @@ I18n.text(key) || I18n.t(key) # for any key
   I18n.backend.store_translations(:en, shop: { title: "Stores" })
   ```
 
+- **`l` doesn't call `I18n.translate`** for its formats and the names of days and months, unless they need it (a Proc, a missing one). What's
+  put around `translate`, to log the keys that are used for example, doesn't see them.
 - **`I18n.locale_changed`** is called when a fiber's locale has been set, for a framework to define.
 - **Fixes that are open pull requests of i18n**, in their authors' names: 754, 755, 768, 769, 770, 771, 773, 774 and 775.
 
