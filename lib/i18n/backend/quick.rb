@@ -6,8 +6,9 @@ module I18n
     # frozen Hash for each locale, made when the locale is first used.
     #
     # It answers only what it's sure of: a String, or a Hash of plural forms, that's found under
-    # its key, with a value for each placeholder. For the rest it returns nil, and the general
-    # code runs. A store, or anything else that can change a text, throws it away.
+    # its key, with a value for each placeholder, or else a default that's a String or an Integer.
+    # For the rest it returns nil, and the general code runs. A store, or anything else that can
+    # change a text, throws it away.
     class Quick < Data.define(:usable, :first, :fallbacks, :own_plural, :patterns, :locales)
       # In a locale's Hash: a text without placeholders is a String, and one with them an Array of its
       # Strings and the placeholders' Symbols. false is for the general code. So is each key that
@@ -120,7 +121,7 @@ module I18n
       def outdated = with(locales: NO_TEXTS)
 
       def translate(backend, locale, key, options)
-        return unless usable && (Symbol === key || String === key)
+        return unless usable && locale && (Symbol === key || String === key || (key.nil? && options[:default]))
         return if patterns && patterns != DEFAULT_INTERPOLATION_PATTERNS
 
         if options.empty?
@@ -147,6 +148,7 @@ module I18n
 
         case found
         when String then found.frozen? ? found : found.dup.freeze # (a default can be the caller's own)
+        when Integer then found # (only a default: a number that's stored is for the general code)
         when Array then fill(found, options)
         when List
           found.entries if options.all? { |name, _| RESERVED_KEYS.include?(name) }
@@ -156,7 +158,7 @@ module I18n
       private
 
       # In the locales to fall back to, the key and then the Symbols among the defaults in each; then
-      # the default that's a String
+      # the default that's a String, or an Integer (Rails' views give one, to see that a key is missing)
       def elsewhere(backend, locale, key, scope, default, options)
         others = fallbacks && options.fetch(:fallback, true) ? I18n.fallbacks[locale] : [locale]
         defaults = Array === default ? default : [default]
@@ -172,12 +174,14 @@ module I18n
           end
         end
 
-        text = defaults[symbols.size]
-        [locale, text] if text.instance_of?(String) && !text.include?('%')
+        last = defaults[symbols.size]
+        [locale, last] if Integer === last || (last.instance_of?(String) && !last.include?('%'))
       end
 
       # What's in the locale's Hash, false for the general code, nil if there's nothing
       def entry(backend, locale, key, scope)
+        return if key.nil?
+
         texts = locales[locale] || backend.quick_texts(locale)
         key = key.name if Symbol === key
         case scope
