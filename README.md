@@ -1,7 +1,8 @@
 # slim-i18n
 
 A smaller and faster [i18n](https://github.com/ruby-i18n/i18n) for Ruby, with the same API for what applications use.
-`I18n.t`, `I18n.l`, your locale files and Rails' helpers work as they did; `t("shop.title")` takes a fifth of the time.
+`I18n.t`, `I18n.l`, your locale files and Rails' helpers work as they did; `t("shop.title")` in a view takes
+a third of the time, or a sixth with an optional patch.
 
 It passes i18n's own tests for what it includes (but one: texts are frozen here), and Rails' tests about texts. One Rails
 application runs on it in production, in six languages, since January 2027.
@@ -30,21 +31,26 @@ Two things to look for in your application:
 
 ## Speed
 
-The texts of a locale are split at their placeholders when it's first used, and kept under their whole keys. With fallbacks, against i18n 1.15.2:
+In a Rails view, with fallbacks, against i18n 1.15.2. The last column is with the [optional patch](#faster-views-in-rails):
 
-| | i18n | slim-i18n |
-|---|---:|---:|
-| `t("shop.title")` | 1,579 ns, 12 objects | 312 ns, 2 objects |
-| with `%{name}` | 3,118 ns, 21 objects | 492 ns, 4 objects |
-| with `count:` | 3,240 ns, 21 objects | 484 ns, 4 objects |
-| with `default: [:other, "Name"]` | 4,336 ns, 36 objects | 1,010 ns, 7 objects |
-| `l(time)` with names of days and months | 7,555 ns, 46 objects | 3,413 ns, 26 objects |
+| | i18n | slim-i18n | with `i18n/rails` |
+|---|---:|---:|---:|
+| `t("shop.title")` | 2,138 ns, 16 objects | 652 ns, 3 objects | 349 ns, 1 object |
+| `t(".title")` | 2,284 ns, 17 objects | 751 ns, 4 objects | 439 ns, 2 objects |
+| `t(".bold_html")` | 2,924 ns, 20 objects | 1,187 ns, 7 objects | 553 ns, 3 objects |
+| with `%{name}` | 3,921 ns, 24 objects | 773 ns, 4 objects | 869 ns, 5 objects |
+| with `count:` | 3,927 ns, 23 objects | 840 ns, 5 objects | 925 ns, 6 objects |
+| with `default: [:other, "Name"]`, none found | 7,704 ns, 63 objects | 10,375 ns, 70 objects | 10,461 ns, 71 objects |
+| `l(time)` with names of days and months | 8,027 ns, 47 objects | 3,602 ns, 27 objects | 3,631 ns, 27 objects |
 
-(`bench/calls.rb`, CRuby 4.1-dev with YJIT, M1 Pro.) One of the objects is the key, `"shop.title"`: with a Symbol, or
-`# frozen_string_literal: true`, `t` makes one only.
+(`bench/views.rb`: Action View 8.1, CRuby 4.1.0 with YJIT, M1 Pro, `# frozen_string_literal: true`.) A missing key with a default is slower in a
+view: Rails looks each key up with a number as the default, which the fast way doesn't answer. `I18n.t` itself is faster there too.
 
-The fast way answers only what it's sure of. Everything else (procs, links, errors, a backend with methods of its own) goes the way it
-does in i18n, and the tests compare the two over thousands of combinations.
+Without Rails, `I18n.t("shop.title")` takes 312 ns, and 1,579 with i18n (`bench/calls.rb`).
+
+The texts of a locale are split at their placeholders when it's first used, and kept under their whole keys. The fast way answers only
+what it's sure of. Everything else (procs, links, errors, a backend with methods of its own) goes the way it does in i18n, and the tests
+compare the two over thousands of combinations.
 
 ### Faster views in Rails
 
@@ -55,20 +61,11 @@ require "i18n/rails"
 ```
 
 `t("shop.title")` and `t(".title")` in a view then ask [`I18n.text`](#i18ntext) first, and go Rails' own way when it has no answer.
-On CRuby 4.1.0 with YJIT and a frozen key, with fallbacks:
+Calls with options cost a little more.
 
-| in a view | i18n | slim-i18n | with `i18n/rails` |
-|---|---:|---:|---:|
-| `t("shop.title")` | 2,624 ns, 16 objects | 818 ns, 3 objects | 449 ns, 1 object |
-| `t(".title")` | 2,860 ns, 17 objects | 991 ns, 4 objects | 598 ns, 2 objects |
-| `t(".bold_html")` | 3,259 ns, 19 objects | 1,362 ns, 6 objects | 672 ns, 3 objects |
-| with `%{name}` | 4,860 ns, 24 objects | 1,004 ns, 4 objects | 1,120 ns, 5 objects |
-
-Calls with options cost a little more. Leave it out if something is put around `I18n.translate`, to log the keys that are used for
-example: it doesn't see the texts found this way.
-
-It leaves itself out when an app or a gem has changed the `t` or `translate` of `ActionView::Helpers::TranslationHelper` itself by the
-time Action View loads. One in your own helpers is called as before. Tested with Rails 7.0 to 8.1.
+Leave it out if something is put around `I18n.translate`, to log the keys that are used for example: it doesn't see the texts found
+this way. It leaves itself out when an app or a gem has changed the `t` or `translate` of `ActionView::Helpers::TranslationHelper`
+itself by the time Action View loads. One in your own helpers is called as before. Tested with Rails 7.0 to 8.1.
 
 ### `I18n.text`
 
