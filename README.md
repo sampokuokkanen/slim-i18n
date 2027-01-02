@@ -64,8 +64,13 @@ I18n.text(key) || I18n.t(key) # for any key
 - **Not included:** the `Cache`, `CacheFile`, `Cascade`, `Flatten`, `Gettext`, `InterpolationCompiler`, `KeyValue`, `LazyLoadable`,
   `Memoize` and `Metadata` backends. Naming one raises an error that says so. Backends of your own work, and those of gems.
 - **The locale is kept in the fiber's storage.** A thread or fiber starts with the locale of the one that made it, and can't change another's.
-- **Stored translations are frozen Hashes**, in memory as in i18n. Writing into `I18n.backend.translations` raises a `FrozenError`: add or
-  change a text with `I18n.backend.store_translations(:en, shop: { title: "Shops" })`.
+- **Stored translations change only through `store_translations`.** They're Ruby Hashes in memory, as in i18n, but writing into
+  `I18n.backend.translations` yourself raises a `FrozenError`, or `t` may not see the change. Instead:
+
+  ```ruby
+  I18n.backend.store_translations(:en, shop: { title: "Stores" })
+  ```
+
 - **`I18n.locale_changed`** is called when a fiber's locale has been set, for a framework to define.
 - **Fixes that are open pull requests of i18n**, in their authors' names: 754, 755, 768, 769, 770, 771, 773, 774 and 775.
 
